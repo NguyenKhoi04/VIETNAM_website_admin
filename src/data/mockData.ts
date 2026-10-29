@@ -461,8 +461,46 @@ export const sidebarZones: SidebarZone[] = [
     zoneIcon: '🌏',
     items: [
       { id: 'nnn-tong-quan', label: 'Tổng quan', icon: '📊' },
-      { id: 'nnn-tu-vung',   label: 'Từ vựng',   icon: '🔤' },
-      { id: 'nnn-ngu-phap',  label: 'Ngữ pháp',  icon: '📋' },
+
+      // ── Quản lý bài tập ──
+      {
+        id: 'nnn-bai-tap',
+        label: 'Quản lý bài tập',
+        icon: '📝',
+        children: [
+          {
+            id: 'nnn-phan2-bai4',
+            label: 'Phần 2 – Bài 4 (A1)',
+            icon: '📘',
+            children: [
+              { id: 'nnn-p2b4-trac-nghiem',  label: 'Trắc nghiệm',      icon: '🔡' },
+              { id: 'nnn-p2b4-dien-tu',      label: 'Điền từ',          icon: '✏️' },
+              { id: 'nnn-p2b4-ngu-phap',     label: 'Ngữ pháp',         icon: '📋' },
+              { id: 'nnn-p2b4-hoi-thoai',    label: 'Hội thoại',        icon: '💬' },
+              { id: 'nnn-p2b4-nghe',         label: 'Nghe & Điền từ',   icon: '🎧' },
+              { id: 'nnn-p2b4-full',         label: 'Xem toàn bộ bài',  icon: '📖' },
+            ],
+          },
+          {
+            id: 'nnn-phan3-bai5',
+            label: 'Phần 3 – Bài 5 (A2)',
+            icon: '📗',
+            children: [
+              { id: 'nnn-p3b5-trac-nghiem',  label: 'Trắc nghiệm',      icon: '🔡' },
+              { id: 'nnn-p3b5-dien-tu',      label: 'Điền từ',          icon: '✏️' },
+              { id: 'nnn-p3b5-ngu-phap',     label: 'Ngữ pháp',         icon: '📋' },
+              { id: 'nnn-p3b5-hoi-thoai',    label: 'Hội thoại',        icon: '💬' },
+              { id: 'nnn-p3b5-nghe',         label: 'Nghe & Điền từ',   icon: '🎧' },
+              { id: 'nnn-p3b5-full',         label: 'Xem toàn bộ bài',  icon: '📖' },
+            ],
+          },
+        ],
+      },
+
+      // ── Quản lý nội dung ──
+      { id: 'nnn-tu-vung',  label: 'Quản lý Từ vựng',  icon: '🔤' },
+      { id: 'nnn-ngu-phap', label: 'Quản lý Ngữ pháp', icon: '📋' },
+      { id: 'nnn-ket-qua',  label: 'Kết quả học tập',  icon: '🏆' },
     ],
   },
 ];

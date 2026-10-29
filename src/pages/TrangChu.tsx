@@ -22,6 +22,14 @@ import NguoiDungList from "./user/nguoidung";
 import TuanHocList from "./tapdoc/tuanhoc_lop1";
 import BaihocLop1List from "./tapdoc/baihoc_lop1";
 
+// ── Người nước ngoài ──
+import TongQuanNNN from "./nguoi_nuoc_ngoai/tong-quan-nnn";
+import TuVungNNN   from "./nguoi_nuoc_ngoai/tu-vung-nnn";
+import NguPhapNNN  from "./nguoi_nuoc_ngoai/ngu-phap-nnn";
+import KetQuaNNN   from "./nguoi_nuoc_ngoai/ket-qua-nnn";
+import Phan2Bai4   from "./nguoi_nuoc_ngoai/phan2bai4";
+import Phan3Bai5   from "./nguoi_nuoc_ngoai/phan3bai5";
+
 export default function TrangChu() {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -181,6 +189,49 @@ export default function TrangChu() {
 
         case "chu_am_van":
         return <ChuAmVanLop1List />;
+
+      // ── Người nước ngoài ──────────────────────────
+      case "nnn-tong-quan":
+        return <TongQuanNNN />;
+
+      case "nnn-tu-vung":
+        return <TuVungNNN />;
+
+      case "nnn-ngu-phap":
+        return <NguPhapNNN />;
+
+      case "nnn-ket-qua":
+        return <KetQuaNNN />;
+
+      // Phần 2 – Bài 4
+      case "nnn-p2b4-full":
+      case "nnn-phan2-bai4":
+        return <Phan2Bai4 defaultTab="full" />;
+      case "nnn-p2b4-trac-nghiem":
+        return <Phan2Bai4 defaultTab="trac-nghiem" />;
+      case "nnn-p2b4-dien-tu":
+        return <Phan2Bai4 defaultTab="dien-tu" />;
+      case "nnn-p2b4-ngu-phap":
+        return <Phan2Bai4 defaultTab="ngu-phap" />;
+      case "nnn-p2b4-hoi-thoai":
+        return <Phan2Bai4 defaultTab="hoi-thoai" />;
+      case "nnn-p2b4-nghe":
+        return <Phan2Bai4 defaultTab="nghe" />;
+
+      // Phần 3 – Bài 5
+      case "nnn-p3b5-full":
+      case "nnn-phan3-bai5":
+        return <Phan3Bai5 defaultTab="full" />;
+      case "nnn-p3b5-trac-nghiem":
+        return <Phan3Bai5 defaultTab="trac-nghiem" />;
+      case "nnn-p3b5-dien-tu":
+        return <Phan3Bai5 defaultTab="dien-tu" />;
+      case "nnn-p3b5-ngu-phap":
+        return <Phan3Bai5 defaultTab="ngu-phap" />;
+      case "nnn-p3b5-hoi-thoai":
+        return <Phan3Bai5 defaultTab="hoi-thoai" />;
+      case "nnn-p3b5-nghe":
+        return <Phan3Bai5 defaultTab="nghe" />;
 
       case "ky-nang":
       case "tap-doc":

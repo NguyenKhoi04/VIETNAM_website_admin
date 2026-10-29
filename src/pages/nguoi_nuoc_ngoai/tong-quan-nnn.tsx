@@ -1,0 +1,134 @@
+// ============================================================
+// tong-quan-nnn.tsx – Tổng quan khu vực Người nước ngoài
+// ============================================================
+import { EXERCISE_SETS } from './exerciseData'
+
+const STATS = [
+  { icon: '👥', value: '342',  label: 'Học viên nước ngoài',  color: '#3b82f6' },
+  { icon: '📝', value: '2',    label: 'Bài tập tổng hợp',     color: '#8b5cf6' },
+  { icon: '✅', value: '50',   label: 'Tổng số câu hỏi',      color: '#10b981' },
+  { icon: '📊', value: '81%',  label: 'Tỷ lệ hoàn thành',     color: '#f59e0b' },
+]
+
+const SECTION_BREAKDOWN = [
+  { label: 'Trắc nghiệm',     count: 10, icon: '🔡', color: '#3b82f6' },
+  { label: 'Điền từ',         count: 10, icon: '✏️',  color: '#8b5cf6' },
+  { label: 'Ngữ pháp',        count: 10, icon: '📋', color: '#10b981' },
+  { label: 'Hội thoại',       count: 10, icon: '💬', color: '#f59e0b' },
+  { label: 'Nghe & Điền từ',  count: 10, icon: '🎧', color: '#ec4899' },
+]
+
+export default function TongQuanNNN() {
+  return (
+    <div className="nnn-admin-page">
+      {/* ── Tiêu đề trang ── */}
+      <div className="nnn-admin-header">
+        <h2 className="nnn-admin-title">
+          🌏 Tổng quan – Khu vực Người nước ngoài
+        </h2>
+        <p className="nnn-admin-desc">
+          Quản lý toàn bộ nội dung học tiếng Việt dành cho người nước ngoài
+        </p>
+      </div>
+
+      {/* ── Thống kê ── */}
+      <div className="nnn-stats-grid">
+        {STATS.map((s, i) => (
+          <div key={i} className="nnn-stat-card" style={{ '--accent': s.color } as React.CSSProperties}>
+            <div className="nnn-stat-icon">{s.icon}</div>
+            <div className="nnn-stat-value">{s.value}</div>
+            <div className="nnn-stat-label">{s.label}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* ── Danh sách bài tập ── */}
+      <div className="nnn-admin-grid">
+        <div className="nnn-admin-card">
+          <h3 className="nnn-admin-card-title">📚 Danh sách bài tập tổng hợp</h3>
+          <div className="nnn-table-wrap">
+            <table className="nnn-table">
+              <thead>
+                <tr>
+                  <th>Bài</th>
+                  <th>Tên bài</th>
+                  <th>Cấp độ</th>
+                  <th>Tuần</th>
+                  <th>Mô tả</th>
+                  <th>Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>
+                {EXERCISE_SETS.map(s => (
+                  <tr key={s.id}>
+                    <td><code style={{ fontWeight: 700 }}>{s.id.toUpperCase()}</code></td>
+                    <td style={{ fontWeight: 600 }}>{s.title}</td>
+                    <td>
+                      <span className={`nnn-level-badge ${s.level === 'A2' ? 'nnn-level-a2' : ''}`}>
+                        {s.level}
+                      </span>
+                    </td>
+                    <td>Tuần {s.week}</td>
+                    <td style={{ color: 'var(--text-muted)', fontSize: '12px' }}>{s.description}</td>
+                    <td><span className="status-badge status-active">● Hoạt động</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="nnn-admin-card">
+          <h3 className="nnn-admin-card-title">📊 Phân bổ theo dạng bài (mỗi bài)</h3>
+          {SECTION_BREAKDOWN.map(s => (
+            <div key={s.label} style={{ marginBottom: '14px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px' }}>
+                <span style={{ color: 'var(--text-secondary)' }}>{s.icon} {s.label}</span>
+                <span style={{ fontWeight: 700, color: s.color }}>{s.count} câu</span>
+              </div>
+              <div style={{ height: '6px', background: 'var(--primary-pale)', borderRadius: '4px', overflow: 'hidden' }}>
+                <div style={{
+                  height: '100%',
+                  width: '100%',
+                  background: s.color,
+                  borderRadius: '4px',
+                  transition: 'width 0.8s ease',
+                }} />
+              </div>
+            </div>
+          ))}
+          <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '12px' }}>
+            ✅ Mỗi dạng gồm đúng <strong>10 câu</strong>. Tổng cộng <strong>50 câu / bài</strong>.
+          </p>
+        </div>
+      </div>
+
+      {/* ── Quy tắc chấm điểm ── */}
+      <div className="nnn-admin-card" style={{ marginTop: '20px' }}>
+        <h3 className="nnn-admin-card-title">📋 Quy tắc chấm điểm & trải nghiệm học viên</h3>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', fontSize: '13px' }}>
+          <div>
+            <h4 style={{ color: '#10b981', marginBottom: '8px' }}>✅ Khi đúng</h4>
+            <ul style={{ listStyle: 'none', padding: 0, lineHeight: '2' }}>
+              <li>• Câu trả lời được tô xanh ✔</li>
+              <li>• Câu bị khoá, không thể đổi nữa</li>
+              <li>• Tiến độ thanh bar cập nhật ngay</li>
+              <li>• Khi đúng hết: hiện thông báo chúc mừng 🎉</li>
+              <li>• Nút "Xem đáp án" mới được kích hoạt</li>
+            </ul>
+          </div>
+          <div>
+            <h4 style={{ color: '#ef4444', marginBottom: '8px' }}>❌ Khi sai</h4>
+            <ul style={{ listStyle: 'none', padding: 0, lineHeight: '2' }}>
+              <li>• Câu trả lời tô đỏ chét ❌</li>
+              <li>• Tự động reset sau 0.9 giây</li>
+              <li>• Bắt buộc làm lại cho đến khi đúng</li>
+              <li>• Không khoá bài – học viên vẫn tự do chuyển tab</li>
+              <li>• Đáp án bị ẩn khi chưa đúng hết</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
