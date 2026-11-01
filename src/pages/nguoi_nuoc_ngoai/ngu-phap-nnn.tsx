@@ -1,12 +1,12 @@
-// ============================================================
+// ============================================================================
 // ngu-phap-nnn.tsx – Quản lý ngữ pháp khu vực Người nước ngoài
-// ============================================================
-import { useState } from 'react'
+// ============================================================================
+import React, { useState } from 'react'
 
-interface NguPhapNNN {
+export interface NguPhapNNN {
   id: number
   tieu_de: string
-  cap_do: string
+  cap_do: 'A1' | 'A2' | 'B1'
   quy_tac: string
   vi_du: string
   bai: string
@@ -14,7 +14,7 @@ interface NguPhapNNN {
   trang_thai: 'active' | 'inactive'
 }
 
-const MOCK_NGU_PHAP: NguPhapNNN[] = [
+const INITIAL_NGU_PHAP: NguPhapNNN[] = [
   {
     id: 1, tieu_de: 'Câu khẳng định – "là"',
     cap_do: 'A1', quy_tac: 'Chủ ngữ + là + Danh từ',
@@ -66,35 +66,144 @@ const MOCK_NGU_PHAP: NguPhapNNN[] = [
 ]
 
 export default function NguPhapNNN() {
+  const [list, setList] = useState<NguPhapNNN[]>(INITIAL_NGU_PHAP)
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<'all' | 'A1' | 'A2'>('all')
-  const [showModal, setShowModal] = useState(false)
 
-  const filtered = MOCK_NGU_PHAP.filter(g => {
+  // Modals
+  const [showAddModal, setShowAddModal] = useState(false)
+  const [editingItem, setEditingItem] = useState<NguPhapNNN | null>(null)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
+
+  // Form State
+  const [formData, setFormData] = useState<Omit<NguPhapNNN, 'id'>>({
+    tieu_de: '',
+    cap_do: 'A1',
+    quy_tac: '',
+    vi_du: '',
+    bai: 'P2B4',
+    so_cau: 1,
+    trang_thai: 'active',
+  })
+
+  const filtered = list.filter(g => {
     const matchSearch =
       g.tieu_de.toLowerCase().includes(search.toLowerCase()) ||
-      g.quy_tac.toLowerCase().includes(search.toLowerCase())
+      g.quy_tac.toLowerCase().includes(search.toLowerCase()) ||
+      g.vi_du.toLowerCase().includes(search.toLowerCase())
     const matchCap = filter === 'all' || g.cap_do === filter
     return matchSearch && matchCap
   })
+
+  // Thêm mới
+  const handleOpenAdd = () => {
+    setFormData({
+      tieu_de: '',
+      cap_do: 'A1',
+      quy_tac: '',
+      vi_du: '',
+      bai: 'P2B4',
+      so_cau: 1,
+      trang_thai: 'active',
+    })
+    setShowAddModal(true)
+  }
+
+  const handleSaveAdd = () => {
+    if (!formData.tieu_de.trim() || !formData.quy_tac.trim()) {
+      alert('Vui lòng nhập tiêu đề và cấu trúc quy tắc!')
+      return
+    }
+    const newItem: NguPhapNNN = {
+      ...formData,
+      id: Date.now(),
+    }
+    setList(prev => [newItem, ...prev])
+    setShowAddModal(false)
+  }
+
+  // Sửa
+  const handleOpenEdit = (item: NguPhapNNN) => {
+    setEditingItem(item)
+    setFormData({
+      tieu_de: item.tieu_de,
+      cap_do: item.cap_do,
+      quy_tac: item.quy_tac,
+      vi_du: item.vi_du,
+      bai: item.bai,
+      so_cau: item.so_cau,
+      trang_thai: item.trang_thai,
+    })
+  }
+
+  const handleSaveEdit = () => {
+    if (!editingItem) return
+    setList(prev =>
+      prev.map(item =>
+        item.id === editingItem.id ? { ...item, ...formData } : item
+      )
+    )
+    setEditingItem(null)
+  }
+
+  // Xóa
+  const handleDelete = (id: number) => {
+    setList(prev => prev.filter(item => item.id !== id))
+    setDeletingId(null)
+  }
+
+  // Toggle trạng thái
+  const toggleStatus = (id: number) => {
+    setList(prev =>
+      prev.map(item =>
+        item.id === id
+          ? { ...item, trang_thai: item.trang_thai === 'active' ? 'inactive' : 'active' }
+          : item
+      )
+    )
+  }
 
   return (
     <div className="nnn-admin-page">
       <div className="nnn-admin-header">
         <div>
           <h2 className="nnn-admin-title">📋 Quản lý Ngữ pháp – Người nước ngoài</h2>
-          <p className="nnn-admin-desc">Các điểm ngữ pháp được sử dụng trong bài tập tổng hợp A1, A2</p>
+          <p className="nnn-admin-desc">Các cấu trúc và quy tắc ngữ pháp tiếng Việt được giảng dạy trong bài tập A1, A2</p>
         </div>
-        <button className="nnn-btn nnn-btn-primary" onClick={() => setShowModal(true)}>
-          ＋ Thêm ngữ pháp
+        <button className="nnn-btn nnn-btn-primary" onClick={handleOpenAdd}>
+          ＋ Thêm ngữ pháp mới
         </button>
+      </div>
+
+      {/* ── Thống kê ── */}
+      <div className="nnn-stats-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+        <div className="nnn-stat-card" style={{ '--accent': '#10b981' } as React.CSSProperties}>
+          <div className="nnn-stat-icon">📋</div>
+          <div className="nnn-stat-value">{list.length}</div>
+          <div className="nnn-stat-label">Tổng điểm ngữ pháp</div>
+        </div>
+        <div className="nnn-stat-card" style={{ '--accent': '#3b82f6' } as React.CSSProperties}>
+          <div className="nnn-stat-icon">✅</div>
+          <div className="nnn-stat-value">{list.filter(x => x.trang_thai === 'active').length}</div>
+          <div className="nnn-stat-label">Đang áp dụng</div>
+        </div>
+        <div className="nnn-stat-card" style={{ '--accent': '#8b5cf6' } as React.CSSProperties}>
+          <div className="nnn-stat-icon">🅰️</div>
+          <div className="nnn-stat-value">{list.filter(x => x.cap_do === 'A1').length}</div>
+          <div className="nnn-stat-label">Ngữ pháp A1</div>
+        </div>
+        <div className="nnn-stat-card" style={{ '--accent': '#f59e0b' } as React.CSSProperties}>
+          <div className="nnn-stat-icon">🅱️</div>
+          <div className="nnn-stat-value">{list.filter(x => x.cap_do === 'A2').length}</div>
+          <div className="nnn-stat-label">Ngữ pháp A2</div>
+        </div>
       </div>
 
       {/* ── Bộ lọc ── */}
       <div className="nnn-filter-bar">
         <input
           className="nnn-search-input"
-          placeholder="🔍 Tìm theo tiêu đề, quy tắc..."
+          placeholder="🔍 Tìm theo tiêu đề, quy tắc, ví dụ..."
           value={search}
           onChange={e => setSearch(e.target.value)}
         />
@@ -118,40 +227,71 @@ export default function NguPhapNNN() {
           <table className="nnn-table">
             <thead>
               <tr>
-                <th>ID</th>
-                <th>Tiêu đề</th>
+                <th style={{ width: 60 }}>ID</th>
+                <th>Tiêu đề ngữ pháp</th>
                 <th>Cấp độ</th>
-                <th>Quy tắc</th>
-                <th>Ví dụ</th>
+                <th>Cấu trúc quy tắc</th>
+                <th>Ví dụ thực tế</th>
                 <th>Bài</th>
-                <th>Số câu</th>
-                <th>Trạng thái</th>
-                <th>Thao tác</th>
+                <th style={{ textAlign: 'center' }}>Số câu</th>
+                <th style={{ textAlign: 'center' }}>Trạng thái</th>
+                <th style={{ textAlign: 'center', width: 120 }}>Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {filtered.map(g => (
-                <tr key={g.id}>
+                <tr key={g.id} style={{ opacity: g.trang_thai === 'inactive' ? 0.6 : 1 }}>
                   <td style={{ color: 'var(--text-muted)', fontSize: '12px' }}>#{g.id}</td>
-                  <td style={{ fontWeight: 600 }}>{g.tieu_de}</td>
+                  <td style={{ fontWeight: 700, color: 'var(--primary)' }}>{g.tieu_de}</td>
                   <td>
                     <span className={`nnn-level-badge ${g.cap_do === 'A2' ? 'nnn-level-a2' : ''}`}>
                       {g.cap_do}
                     </span>
                   </td>
-                  <td style={{ fontSize: '12px', color: 'var(--text-muted)', maxWidth: '180px' }}>{g.quy_tac}</td>
-                  <td style={{ fontSize: '12px', color: 'var(--text-secondary)', maxWidth: '200px' }}><em>{g.vi_du}</em></td>
-                  <td><code style={{ fontSize: '11px' }}>{g.bai}</code></td>
-                  <td style={{ textAlign: 'center' }}><strong>{g.so_cau}</strong></td>
-                  <td>
-                    <span className={`status-badge ${g.trang_thai === 'active' ? 'status-active' : 'status-inactive'}`}>
-                      {g.trang_thai === 'active' ? '● Hiển thị' : '○ Ẩn'}
-                    </span>
+                  <td style={{ fontSize: '13px', color: 'var(--text-primary)', maxWidth: '220px', fontFamily: 'monospace' }}>
+                    {g.quy_tac}
                   </td>
-                  <td>
-                    <div style={{ display: 'flex', gap: '4px' }}>
-                      <button className="nnn-btn nnn-btn-sm" style={{ padding: '2px 8px', fontSize: '11px' }}>✏️ Sửa</button>
-                      <button className="nnn-btn nnn-btn-sm" style={{ padding: '2px 8px', fontSize: '11px', color: '#ef4444' }}>🗑️</button>
+                  <td style={{ fontSize: '12px', color: 'var(--text-secondary)', maxWidth: '220px' }}>
+                    <em>{g.vi_du}</em>
+                  </td>
+                  <td><code style={{ fontSize: '11px' }}>{g.bai}</code></td>
+                  <td style={{ textAlign: 'center' }}>
+                    <span style={{ fontWeight: 700, color: 'var(--accent)' }}>{g.so_cau} câu</span>
+                  </td>
+                  <td style={{ textAlign: 'center' }}>
+                    <button
+                      className="nnn-btn nnn-btn-sm"
+                      style={{
+                        background: g.trang_thai === 'active' ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
+                        color: g.trang_thai === 'active' ? '#059669' : '#dc2626',
+                        borderColor: g.trang_thai === 'active' ? '#10b981' : '#f87171',
+                        fontSize: '11px',
+                        cursor: 'pointer',
+                      }}
+                      onClick={() => toggleStatus(g.id)}
+                      title="Bấm để đổi trạng thái"
+                    >
+                      {g.trang_thai === 'active' ? '● Áp dụng' : '○ Tạm ẩn'}
+                    </button>
+                  </td>
+                  <td style={{ textAlign: 'center' }}>
+                    <div style={{ display: 'flex', gap: '6px', justifyContent: 'center' }}>
+                      <button
+                        className="nnn-btn nnn-btn-sm"
+                        style={{ padding: '3px 8px', fontSize: '12px' }}
+                        title="Chỉnh sửa ngữ pháp"
+                        onClick={() => handleOpenEdit(g)}
+                      >
+                        ✏️ Sửa
+                      </button>
+                      <button
+                        className="nnn-btn nnn-btn-sm"
+                        style={{ padding: '3px 8px', fontSize: '12px', color: '#ef4444', borderColor: '#fca5a5' }}
+                        title="Xóa ngữ pháp"
+                        onClick={() => setDeletingId(g.id)}
+                      >
+                        🗑️
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -168,37 +308,179 @@ export default function NguPhapNNN() {
         </div>
       </div>
 
-      {/* ── Modal ── */}
-      {showModal && (
-        <div className="nnn-modal-overlay" onClick={() => setShowModal(false)}>
+      {/* ── Modal Thêm ngữ pháp ── */}
+      {showAddModal && (
+        <div className="nnn-modal-overlay" onClick={() => setShowAddModal(false)}>
           <div className="nnn-modal" onClick={e => e.stopPropagation()}>
             <div className="nnn-modal-header">
               <h3>＋ Thêm điểm ngữ pháp mới</h3>
-              <button className="nnn-modal-close" onClick={() => setShowModal(false)}>✕</button>
+              <button className="nnn-modal-close" onClick={() => setShowAddModal(false)}>✕</button>
             </div>
             <div className="nnn-modal-body">
               <div className="nnn-form-row">
-                <label>Tiêu đề *</label>
-                <input className="nnn-input nnn-input-wide" placeholder="vd: Câu khẳng định – &quot;là&quot;" />
+                <label>Tiêu đề ngữ pháp *</label>
+                <input
+                  className="nnn-input nnn-input-wide"
+                  placeholder="vd: Câu khẳng định – &quot;là&quot;"
+                  value={formData.tieu_de}
+                  onChange={e => setFormData(p => ({ ...p, tieu_de: e.target.value }))}
+                />
               </div>
               <div className="nnn-form-row">
                 <label>Cấp độ</label>
-                <select className="nnn-input nnn-input-wide">
-                  <option>A1</option><option>A2</option><option>B1</option>
+                <select
+                  className="nnn-input nnn-input-wide"
+                  value={formData.cap_do}
+                  onChange={e => setFormData(p => ({ ...p, cap_do: e.target.value as any }))}
+                >
+                  <option value="A1">A1</option>
+                  <option value="A2">A2</option>
+                  <option value="B1">B1</option>
                 </select>
               </div>
               <div className="nnn-form-row">
-                <label>Quy tắc *</label>
-                <input className="nnn-input nnn-input-wide" placeholder="vd: Chủ ngữ + là + Danh từ" />
+                <label>Cấu trúc quy tắc *</label>
+                <input
+                  className="nnn-input nnn-input-wide"
+                  placeholder="vd: Chủ ngữ + là + Danh từ"
+                  value={formData.quy_tac}
+                  onChange={e => setFormData(p => ({ ...p, quy_tac: e.target.value }))}
+                />
               </div>
               <div className="nnn-form-row">
-                <label>Ví dụ</label>
-                <textarea className="nnn-input nnn-input-wide" rows={2} placeholder="Các câu ví dụ..." />
+                <label>Bài học áp dụng</label>
+                <select
+                  className="nnn-input nnn-input-wide"
+                  value={formData.bai}
+                  onChange={e => setFormData(p => ({ ...p, bai: e.target.value }))}
+                >
+                  <option value="P2B4">Phần 2 – Bài 4 (P2B4)</option>
+                  <option value="P3B5">Phần 3 – Bài 5 (P3B5)</option>
+                </select>
+              </div>
+              <div className="nnn-form-row">
+                <label>Số lượng câu bài tập liên quan</label>
+                <input
+                  type="number"
+                  className="nnn-input nnn-input-wide"
+                  value={formData.so_cau}
+                  onChange={e => setFormData(p => ({ ...p, so_cau: Number(e.target.value) || 1 }))}
+                />
+              </div>
+              <div className="nnn-form-row">
+                <label>Các câu ví dụ</label>
+                <textarea
+                  className="nnn-input nnn-input-wide"
+                  rows={2}
+                  placeholder="Các câu ví dụ cụ thể..."
+                  value={formData.vi_du}
+                  onChange={e => setFormData(p => ({ ...p, vi_du: e.target.value }))}
+                />
               </div>
             </div>
             <div className="nnn-modal-footer">
-              <button className="nnn-btn" onClick={() => setShowModal(false)}>Huỷ</button>
-              <button className="nnn-btn nnn-btn-primary" onClick={() => setShowModal(false)}>Lưu ngữ pháp</button>
+              <button className="nnn-btn" onClick={() => setShowAddModal(false)}>Huỷ</button>
+              <button className="nnn-btn nnn-btn-primary" onClick={handleSaveAdd}>Lưu ngữ pháp</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Modal Sửa ngữ pháp ── */}
+      {editingItem && (
+        <div className="nnn-modal-overlay" onClick={() => setEditingItem(null)}>
+          <div className="nnn-modal" onClick={e => e.stopPropagation()}>
+            <div className="nnn-modal-header">
+              <h3>✏️ Chỉnh sửa ngữ pháp #{editingItem.id}</h3>
+              <button className="nnn-modal-close" onClick={() => setEditingItem(null)}>✕</button>
+            </div>
+            <div className="nnn-modal-body">
+              <div className="nnn-form-row">
+                <label>Tiêu đề ngữ pháp *</label>
+                <input
+                  className="nnn-input nnn-input-wide"
+                  value={formData.tieu_de}
+                  onChange={e => setFormData(p => ({ ...p, tieu_de: e.target.value }))}
+                />
+              </div>
+              <div className="nnn-form-row">
+                <label>Cấp độ</label>
+                <select
+                  className="nnn-input nnn-input-wide"
+                  value={formData.cap_do}
+                  onChange={e => setFormData(p => ({ ...p, cap_do: e.target.value as any }))}
+                >
+                  <option value="A1">A1</option>
+                  <option value="A2">A2</option>
+                  <option value="B1">B1</option>
+                </select>
+              </div>
+              <div className="nnn-form-row">
+                <label>Cấu trúc quy tắc *</label>
+                <input
+                  className="nnn-input nnn-input-wide"
+                  value={formData.quy_tac}
+                  onChange={e => setFormData(p => ({ ...p, quy_tac: e.target.value }))}
+                />
+              </div>
+              <div className="nnn-form-row">
+                <label>Bài học</label>
+                <select
+                  className="nnn-input nnn-input-wide"
+                  value={formData.bai}
+                  onChange={e => setFormData(p => ({ ...p, bai: e.target.value }))}
+                >
+                  <option value="P2B4">Phần 2 – Bài 4 (P2B4)</option>
+                  <option value="P3B5">Phần 3 – Bài 5 (P3B5)</option>
+                </select>
+              </div>
+              <div className="nnn-form-row">
+                <label>Số câu áp dụng</label>
+                <input
+                  type="number"
+                  className="nnn-input nnn-input-wide"
+                  value={formData.so_cau}
+                  onChange={e => setFormData(p => ({ ...p, so_cau: Number(e.target.value) || 1 }))}
+                />
+              </div>
+              <div className="nnn-form-row">
+                <label>Các câu ví dụ</label>
+                <textarea
+                  className="nnn-input nnn-input-wide"
+                  rows={2}
+                  value={formData.vi_du}
+                  onChange={e => setFormData(p => ({ ...p, vi_du: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="nnn-modal-footer">
+              <button className="nnn-btn" onClick={() => setEditingItem(null)}>Huỷ</button>
+              <button className="nnn-btn nnn-btn-primary" onClick={handleSaveEdit}>Lưu thay đổi</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Modal Xác nhận xóa ── */}
+      {deletingId !== null && (
+        <div className="nnn-modal-overlay" onClick={() => setDeletingId(null)}>
+          <div className="nnn-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 400 }}>
+            <div className="nnn-modal-header">
+              <h3 style={{ color: '#ef4444' }}>⚠️ Xác nhận xóa</h3>
+              <button className="nnn-modal-close" onClick={() => setDeletingId(null)}>✕</button>
+            </div>
+            <div className="nnn-modal-body">
+              <p>Bạn có chắc chắn muốn xóa điểm ngữ pháp này không? Thao tác này không thể hoàn tác.</p>
+            </div>
+            <div className="nnn-modal-footer">
+              <button className="nnn-btn" onClick={() => setDeletingId(null)}>Hủy</button>
+              <button
+                className="nnn-btn"
+                style={{ background: '#ef4444', color: 'white', borderColor: 'transparent' }}
+                onClick={() => handleDelete(deletingId)}
+              >
+                Xóa ngay
+              </button>
             </div>
           </div>
         </div>

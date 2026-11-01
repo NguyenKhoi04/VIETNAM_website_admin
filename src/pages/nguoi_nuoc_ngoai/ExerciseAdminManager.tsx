@@ -1,0 +1,959 @@
+// ============================================================================
+// ExerciseAdminManager.tsx – Trang quản lý bài tập tổng hợp cho Admin
+// Dành cho: Phần 2 – Bài 4 (A1), Phần 3 – Bài 5 (A2)
+// ============================================================================
+import React, { useState, useEffect, useMemo } from 'react'
+import './nguoi_nuoc_ngoai_admin.css'
+import {
+  McqQuestion,
+  FillQuestion,
+  GrammarQuestion,
+  DialogueQuestion,
+  ListeningQuestion,
+} from './types'
+
+export type AdminExerciseTab = 'full' | 'trac-nghiem' | 'dien-tu' | 'ngu-phap' | 'hoi-thoai' | 'nghe'
+
+export interface UnifiedQuestion {
+  uniqueId: string
+  originalId: number
+  kindType: 'mcq' | 'fill' | 'grammar' | 'dialogue' | 'listening'
+  categoryLabel: string
+  subKind?: string
+  promptOrQuestion: string
+  correctAnswer: string
+  optionsOrData?: string
+  hintOrExplain?: string
+  status: 'active' | 'inactive'
+  rawData: McqQuestion | FillQuestion | GrammarQuestion | DialogueQuestion | ListeningQuestion
+}
+
+interface ExerciseAdminManagerProps {
+  lessonId: 'p2b4' | 'p3b5'
+  title: string
+  level: 'A1' | 'A2'
+  week: number
+  description: string
+  defaultTab?: AdminExerciseTab
+  initialData: {
+    mcq: McqQuestion[]
+    fill: FillQuestion[]
+    grammar: GrammarQuestion[]
+    dialogue: DialogueQuestion[]
+    listening: ListeningQuestion[]
+  }
+}
+
+export default function ExerciseAdminManager({
+  lessonId,
+  title,
+  level,
+  week,
+  description,
+  defaultTab = 'full',
+  initialData,
+}: ExerciseAdminManagerProps) {
+  const [currentTab, setCurrentTab] = useState<AdminExerciseTab>(defaultTab)
+
+  // Đồng bộ tab khi defaultTab từ props (sidebar) thay đổi
+  useEffect(() => {
+    if (defaultTab) {
+      setCurrentTab(defaultTab)
+    }
+  }, [defaultTab])
+
+  // Lưu trữ danh sách câu hỏi trong State để hỗ trợ CRUD
+  const [mcqQuestions, setMcqQuestions] = useState<McqQuestion[]>(initialData.mcq)
+  const [fillQuestions, setFillQuestions] = useState<FillQuestion[]>(initialData.fill)
+  const [grammarQuestions, setGrammarQuestions] = useState<GrammarQuestion[]>(initialData.grammar)
+  const [dialogueQuestions, setDialogueQuestions] = useState<DialogueQuestion[]>(initialData.dialogue)
+  const [listeningQuestions, setListeningQuestions] = useState<ListeningQuestion[]>(initialData.listening)
+
+  // Lưu trạng thái active/inactive theo uniqueId
+  const [inactiveMap, setInactiveMap] = useState<Record<string, boolean>>({})
+
+  // Bộ lọc & tìm kiếm
+  const [searchTerm, setSearchTerm] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all')
+
+  // Modals state
+  const [selectedQuestion, setSelectedQuestion] = useState<UnifiedQuestion | null>(null)
+  const [detailModalOpen, setDetailModalOpen] = useState(false)
+  const [editModalOpen, setEditModalOpen] = useState(false)
+  const [createModalOpen, setCreateModalOpen] = useState(false)
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+
+  // Form edit state
+  const [editForm, setEditForm] = useState({
+    prompt: '',
+    answer: '',
+    explain: '',
+  })
+
+  // Form create state
+  const [createForm, setCreateForm] = useState({
+    kindType: 'mcq' as 'mcq' | 'fill' | 'grammar' | 'dialogue' | 'listening',
+    group: 'Từ vựng',
+    question: '',
+    answer: '',
+    optionsStr: 'A. Phương án 1\nB. Phương án 2\nC. Phương án 3\nD. Phương án 4',
+    explain: '',
+  })
+
+  // Chuẩn hóa toàn bộ câu hỏi sang định dạng UnifiedQuestion để quản lý dễ dàng
+  const allUnifiedList = useMemo<UnifiedQuestion[]>(() => {
+    const list: UnifiedQuestion[] = []
+
+    // 1. MCQ
+    mcqQuestions.forEach((q, idx) => {
+      const uId = `mcq-${q.id}-${idx}`
+      list.push({
+        uniqueId: uId,
+        originalId: q.id,
+        kindType: 'mcq',
+        categoryLabel: 'Trắc nghiệm',
+        subKind: q.group,
+        promptOrQuestion: q.question,
+        correctAnswer: q.answer,
+        optionsOrData: q.options?.map(o => `${o.key}. ${o.text}`).join('  |  '),
+        hintOrExplain: q.explain,
+        status: inactiveMap[uId] ? 'inactive' : 'active',
+        rawData: q,
+      })
+    })
+
+    // 2. Điền từ
+    fillQuestions.forEach((q, idx) => {
+      const uId = `fill-${q.id}-${idx}`
+      const subLabel = q.kind === 'drag-bank' ? 'Kéo thả từ' : q.kind === 'type-image' ? 'Xem ảnh điền từ' : 'Sắp xếp chữ cái'
+      list.push({
+        uniqueId: uId,
+        originalId: q.id,
+        kindType: 'fill',
+        categoryLabel: 'Điền từ',
+        subKind: subLabel,
+        promptOrQuestion: q.sentence,
+        correctAnswer: q.answer,
+        optionsOrData: q.bank ? `Từ gợi ý: ${q.bank.join(', ')}` : q.letters ? `Chữ cái: ${q.letters.join(', ')}` : undefined,
+        hintOrExplain: q.hint,
+        status: inactiveMap[uId] ? 'inactive' : 'active',
+        rawData: q,
+      })
+    })
+
+    // 3. Ngữ pháp
+    grammarQuestions.forEach((q, idx) => {
+      const uId = `grammar-${q.id}-${idx}`
+      const subLabel = q.kind === 'drag-fill' ? 'Điền khuyết' : q.kind === 'rewrite' ? 'Viết lại câu' : 'Sắp xếp câu'
+      list.push({
+        uniqueId: uId,
+        originalId: q.id,
+        kindType: 'grammar',
+        categoryLabel: 'Ngữ pháp',
+        subKind: subLabel,
+        promptOrQuestion: `${q.instruction}: ${q.prompt}`,
+        correctAnswer: q.answer,
+        optionsOrData: q.words ? `Các từ: ${q.words.join(' / ')}` : q.bank ? `Ngân hàng: ${q.bank.join(', ')}` : undefined,
+        hintOrExplain: q.hint,
+        status: inactiveMap[uId] ? 'inactive' : 'active',
+        rawData: q,
+      })
+    })
+
+    // 4. Hội thoại
+    dialogueQuestions.forEach((q, idx) => {
+      const uId = `dialogue-${q.id}-${idx}`
+      const linesSummary = q.lines?.map(l => `${l.speaker}: ${l.text}`).join(' // ')
+      list.push({
+        uniqueId: uId,
+        originalId: q.id,
+        kindType: 'dialogue',
+        categoryLabel: 'Hội thoại',
+        subKind: q.kind === 'mcq' ? 'Chọn câu đáp' : q.kind === 'arrange' ? 'Sắp xếp hội thoại' : 'Điền lời thoại',
+        promptOrQuestion: `[${q.title}] ${q.instruction || linesSummary}`,
+        correctAnswer: q.answer || (q.blanks ? q.blanks.map(b => b.answer).join(', ') : 'Theo thứ tự hội thoại chuẩn'),
+        optionsOrData: q.options ? q.options.map(o => `${o.key}. ${o.text}`).join('  |  ') : linesSummary,
+        hintOrExplain: q.explain,
+        status: inactiveMap[uId] ? 'inactive' : 'active',
+        rawData: q,
+      })
+    })
+
+    // 5. Nghe
+    listeningQuestions.forEach((q, idx) => {
+      const uId = `listening-${q.id}-${idx}`
+      const subLabel = q.kind === 'listen-mcq' ? 'Nghe chọn đáp án' : q.kind === 'listen-fill' ? 'Nghe điền từ' : 'Nghe chọn ảnh'
+      list.push({
+        uniqueId: uId,
+        originalId: q.id,
+        kindType: 'listening',
+        categoryLabel: 'Nghe & Điền',
+        subKind: subLabel,
+        promptOrQuestion: `🔊 "${q.audioText}" (${q.instruction})`,
+        correctAnswer: q.answer || q.correctImage || 'Theo câu mẫu audio',
+        optionsOrData: q.options ? q.options.map(o => `${o.key}. ${o.text}`).join('  |  ') : q.sentence,
+        hintOrExplain: q.explanation,
+        status: inactiveMap[uId] ? 'inactive' : 'active',
+        rawData: q,
+      })
+    })
+
+    return list
+  }, [mcqQuestions, fillQuestions, grammarQuestions, dialogueQuestions, listeningQuestions, inactiveMap])
+
+  // Lọc theo Tab
+  const tabFilteredList = useMemo(() => {
+    if (currentTab === 'full') return allUnifiedList
+    const mapTabToKind: Record<string, string> = {
+      'trac-nghiem': 'mcq',
+      'dien-tu': 'fill',
+      'ngu-phap': 'grammar',
+      'hoi-thoai': 'dialogue',
+      'nghe': 'listening',
+    }
+    const targetKind = mapTabToKind[currentTab]
+    return allUnifiedList.filter(q => q.kindType === targetKind)
+  }, [allUnifiedList, currentTab])
+
+  // Lọc theo Search & Status
+  const finalList = useMemo(() => {
+    return tabFilteredList.filter(item => {
+      const matchSearch =
+        item.promptOrQuestion.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        item.correctAnswer.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (item.optionsOrData && item.optionsOrData.toLowerCase().includes(searchTerm.toLowerCase()))
+
+      const matchStatus =
+        statusFilter === 'all' ? true : item.status === statusFilter
+
+      return matchSearch && matchStatus
+    })
+  }, [tabFilteredList, searchTerm, statusFilter])
+
+  // Thống kê
+  const totalCount = allUnifiedList.length
+  const activeCount = allUnifiedList.filter(q => q.status === 'active').length
+  const mcqCount = mcqQuestions.length
+  const fillCount = fillQuestions.length
+  const grammarCount = grammarQuestions.length
+  const dialogueCount = dialogueQuestions.length
+  const listeningCount = listeningQuestions.length
+
+  // Thao tác bật/tắt hiển thị
+  const toggleStatus = (uniqueId: string) => {
+    setInactiveMap(prev => ({
+      ...prev,
+      [uniqueId]: !prev[uniqueId],
+    }))
+  }
+
+  // Xem chi tiết
+  const handleOpenDetail = (item: UnifiedQuestion) => {
+    setSelectedQuestion(item)
+    setDetailModalOpen(true)
+  }
+
+  // Mở modal sửa
+  const handleOpenEdit = (item: UnifiedQuestion) => {
+    setSelectedQuestion(item)
+    setEditForm({
+      prompt: item.promptOrQuestion,
+      answer: item.correctAnswer,
+      explain: item.hintOrExplain || '',
+    })
+    setEditModalOpen(true)
+  }
+
+  // Lưu sửa
+  const handleSaveEdit = () => {
+    if (!selectedQuestion) return
+    const { kindType, originalId } = selectedQuestion
+
+    if (kindType === 'mcq') {
+      setMcqQuestions(prev =>
+        prev.map(q =>
+          q.id === originalId
+            ? { ...q, question: editForm.prompt, answer: editForm.answer, explain: editForm.explain }
+            : q
+        )
+      )
+    } else if (kindType === 'fill') {
+      setFillQuestions(prev =>
+        prev.map(q =>
+          q.id === originalId
+            ? { ...q, sentence: editForm.prompt, answer: editForm.answer, hint: editForm.explain }
+            : q
+        )
+      )
+    } else if (kindType === 'grammar') {
+      setGrammarQuestions(prev =>
+        prev.map(q =>
+          q.id === originalId
+            ? { ...q, prompt: editForm.prompt, answer: editForm.answer, hint: editForm.explain }
+            : q
+        )
+      )
+    } else if (kindType === 'dialogue') {
+      setDialogueQuestions(prev =>
+        prev.map(q =>
+          q.id === originalId
+            ? { ...q, instruction: editForm.prompt, answer: editForm.answer, explain: editForm.explain }
+            : q
+        )
+      )
+    } else if (kindType === 'listening') {
+      setListeningQuestions(prev =>
+        prev.map(q =>
+          q.id === originalId
+            ? { ...q, instruction: editForm.prompt, answer: editForm.answer, explanation: editForm.explain }
+            : q
+        )
+      )
+    }
+
+    setEditModalOpen(false)
+  }
+
+  // Mở modal xác nhận xóa
+  const handleOpenDelete = (item: UnifiedQuestion) => {
+    setSelectedQuestion(item)
+    setDeleteConfirmOpen(true)
+  }
+
+  // Thực hiện xóa
+  const handleConfirmDelete = () => {
+    if (!selectedQuestion) return
+    const { kindType, originalId } = selectedQuestion
+
+    if (kindType === 'mcq') {
+      setMcqQuestions(prev => prev.filter(q => q.id !== originalId))
+    } else if (kindType === 'fill') {
+      setFillQuestions(prev => prev.filter(q => q.id !== originalId))
+    } else if (kindType === 'grammar') {
+      setGrammarQuestions(prev => prev.filter(q => q.id !== originalId))
+    } else if (kindType === 'dialogue') {
+      setDialogueQuestions(prev => prev.filter(q => q.id !== originalId))
+    } else if (kindType === 'listening') {
+      setListeningQuestions(prev => prev.filter(q => q.id !== originalId))
+    }
+
+    setDeleteConfirmOpen(false)
+  }
+
+  // Lưu tạo câu hỏi mới
+  const handleSaveCreate = () => {
+    const newId = Date.now()
+
+    if (createForm.kindType === 'mcq') {
+      const optionsParsed = createForm.optionsStr
+        .split('\n')
+        .map(line => {
+          const parts = line.split('.')
+          if (parts.length >= 2) {
+            return { key: parts[0].trim(), text: parts.slice(1).join('.').trim() }
+          }
+          return null
+        })
+        .filter(Boolean) as { key: string; text: string }[]
+
+      const newMcq: McqQuestion = {
+        id: newId,
+        group: createForm.group as any,
+        question: createForm.question || 'Câu hỏi trắc nghiệm mới',
+        options: optionsParsed.length > 0 ? optionsParsed : [
+          { key: 'A', text: 'Đáp án A' },
+          { key: 'B', text: 'Đáp án B' },
+          { key: 'C', text: 'Đáp án C' },
+          { key: 'D', text: 'Đáp án D' },
+        ],
+        answer: createForm.answer || 'A',
+        explain: createForm.explain,
+      }
+      setMcqQuestions(prev => [newMcq, ...prev])
+    } else if (createForm.kindType === 'fill') {
+      const newFill: FillQuestion = {
+        id: newId,
+        kind: 'drag-bank',
+        sentence: createForm.question || 'Tôi ___ tiếng Việt mỗi ngày.',
+        answer: createForm.answer || 'học',
+        bank: ['học', 'ăn', 'uống', 'đi'],
+        hint: createForm.explain,
+      }
+      setFillQuestions(prev => [newFill, ...prev])
+    } else if (createForm.kindType === 'grammar') {
+      const newGrammar: GrammarQuestion = {
+        id: newId,
+        kind: 'arrange',
+        instruction: 'Sắp xếp các từ thành câu hoàn chỉnh',
+        prompt: createForm.question || 'Tôi / học / tiếng Việt',
+        answer: createForm.answer || 'Tôi học tiếng Việt.',
+        words: createForm.question.split(' / ').map(w => w.trim()),
+        hint: createForm.explain,
+      }
+      setGrammarQuestions(prev => [newGrammar, ...prev])
+    } else if (createForm.kindType === 'dialogue') {
+      const newDialogue: DialogueQuestion = {
+        id: newId,
+        kind: 'mcq',
+        title: 'Hội thoại giao tiếp',
+        instruction: createForm.question || 'Chọn câu trả lời phù hợp cho đoạn hội thoại',
+        lines: [
+          { speaker: 'Nam', text: 'Xin chào, bạn tên là gì?' },
+          { speaker: 'Lan', text: '...' },
+        ],
+        answer: createForm.answer || 'Tôi tên là Lan.',
+        explain: createForm.explain,
+      }
+      setDialogueQuestions(prev => [newDialogue, ...prev])
+    } else if (createForm.kindType === 'listening') {
+      const newListening: ListeningQuestion = {
+        id: newId,
+        kind: 'listen-mcq',
+        audioText: createForm.question || 'Xin chào các bạn',
+        instruction: 'Nghe đoạn âm thanh và chọn đáp án chính xác',
+        answer: createForm.answer || 'Xin chào các bạn',
+        explanation: createForm.explain,
+      }
+      setListeningQuestions(prev => [newListening, ...prev])
+    }
+
+    setCreateModalOpen(false)
+    // Reset form
+    setCreateForm({
+      kindType: 'mcq',
+      group: 'Từ vựng',
+      question: '',
+      answer: '',
+      optionsStr: 'A. Phương án 1\nB. Phương án 2\nC. Phương án 3\nD. Phương án 4',
+      explain: '',
+    })
+  }
+
+  return (
+    <div className="nnn-admin-container">
+      {/* ── Topbar Tiêu đề & Nút hành động ── */}
+      <div className="nnn-admin-topbar">
+        <div className="nnn-topbar-left">
+          <h2 className="nnn-admin-main-title">
+            📚 {title} <span className={`nnn-level-badge ${level === 'A2' ? 'nnn-level-a2' : ''}`}>{level}</span>
+            <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 'normal' }}>
+              (Tuần {week})
+            </span>
+          </h2>
+          <p className="nnn-admin-subtitle">{description}</p>
+        </div>
+
+        <div className="nnn-topbar-actions">
+          <button className="nnn-btn nnn-btn-primary" onClick={() => setCreateModalOpen(true)}>
+            ＋ Thêm câu hỏi mới
+          </button>
+        </div>
+      </div>
+
+      {/* ── Thống kê tóm tắt ── */}
+      <div className="nnn-admin-stats-bar">
+        <div className="nnn-mini-stat">
+          <div className="nnn-mini-stat-icon" style={{ background: 'rgba(59,130,246,0.12)', color: '#2563eb' }}>📝</div>
+          <div>
+            <div className="nnn-mini-stat-val">{totalCount}</div>
+            <div className="nnn-mini-stat-lbl">Tổng số câu</div>
+          </div>
+        </div>
+
+        <div className="nnn-mini-stat">
+          <div className="nnn-mini-stat-icon" style={{ background: 'rgba(16,185,129,0.12)', color: '#059669' }}>✅</div>
+          <div>
+            <div className="nnn-mini-stat-val">{activeCount}</div>
+            <div className="nnn-mini-stat-lbl">Đang kích hoạt</div>
+          </div>
+        </div>
+
+        <div className="nnn-mini-stat">
+          <div className="nnn-mini-stat-icon" style={{ background: 'rgba(59,130,246,0.1)', color: '#3b82f6' }}>🔡</div>
+          <div>
+            <div className="nnn-mini-stat-val">{mcqCount}</div>
+            <div className="nnn-mini-stat-lbl">Trắc nghiệm</div>
+          </div>
+        </div>
+
+        <div className="nnn-mini-stat">
+          <div className="nnn-mini-stat-icon" style={{ background: 'rgba(139,92,246,0.1)', color: '#7c3aed' }}>✏️</div>
+          <div>
+            <div className="nnn-mini-stat-val">{fillCount}</div>
+            <div className="nnn-mini-stat-lbl">Điền từ</div>
+          </div>
+        </div>
+
+        <div className="nnn-mini-stat">
+          <div className="nnn-mini-stat-icon" style={{ background: 'rgba(16,185,129,0.1)', color: '#10b981' }}>📋</div>
+          <div>
+            <div className="nnn-mini-stat-val">{grammarCount}</div>
+            <div className="nnn-mini-stat-lbl">Ngữ pháp</div>
+          </div>
+        </div>
+
+        <div className="nnn-mini-stat">
+          <div className="nnn-mini-stat-icon" style={{ background: 'rgba(245,158,11,0.1)', color: '#d97706' }}>💬</div>
+          <div>
+            <div className="nnn-mini-stat-val">{dialogueCount}</div>
+            <div className="nnn-mini-stat-lbl">Hội thoại</div>
+          </div>
+        </div>
+
+        <div className="nnn-mini-stat">
+          <div className="nnn-mini-stat-icon" style={{ background: 'rgba(236,72,153,0.1)', color: '#db2777' }}>🎧</div>
+          <div>
+            <div className="nnn-mini-stat-val">{listeningCount}</div>
+            <div className="nnn-mini-stat-lbl">Nghe & Điền</div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Tabs phân dạng bài ── */}
+      <div className="nnn-admin-tabs">
+        <button
+          className={`nnn-admin-tab-btn ${currentTab === 'full' ? 'is-active' : ''}`}
+          onClick={() => setCurrentTab('full')}
+        >
+          📖 Tất cả câu hỏi <span className="nnn-tab-pill-count">{totalCount}</span>
+        </button>
+        <button
+          className={`nnn-admin-tab-btn ${currentTab === 'trac-nghiem' ? 'is-active' : ''}`}
+          onClick={() => setCurrentTab('trac-nghiem')}
+        >
+          🔡 Trắc nghiệm <span className="nnn-tab-pill-count">{mcqCount}</span>
+        </button>
+        <button
+          className={`nnn-admin-tab-btn ${currentTab === 'dien-tu' ? 'is-active' : ''}`}
+          onClick={() => setCurrentTab('dien-tu')}
+        >
+          ✏️ Điền từ <span className="nnn-tab-pill-count">{fillCount}</span>
+        </button>
+        <button
+          className={`nnn-admin-tab-btn ${currentTab === 'ngu-phap' ? 'is-active' : ''}`}
+          onClick={() => setCurrentTab('ngu-phap')}
+        >
+          📋 Ngữ pháp <span className="nnn-tab-pill-count">{grammarCount}</span>
+        </button>
+        <button
+          className={`nnn-admin-tab-btn ${currentTab === 'hoi-thoai' ? 'is-active' : ''}`}
+          onClick={() => setCurrentTab('hoi-thoai')}
+        >
+          💬 Hội thoại <span className="nnn-tab-pill-count">{dialogueCount}</span>
+        </button>
+        <button
+          className={`nnn-admin-tab-btn ${currentTab === 'nghe' ? 'is-active' : ''}`}
+          onClick={() => setCurrentTab('nghe')}
+        >
+          🎧 Nghe & Điền từ <span className="nnn-tab-pill-count">{listeningCount}</span>
+        </button>
+      </div>
+
+      {/* ── Thanh điều khiển (Tìm kiếm, Trạng thái) ── */}
+      <div className="nnn-admin-controls">
+        <div className="nnn-search-box">
+          <span className="nnn-search-icon">🔍</span>
+          <input
+            type="text"
+            placeholder="Tìm theo nội dung câu hỏi, đáp án đúng, gợi ý..."
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+          />
+        </div>
+
+        <div className="nnn-control-group">
+          <select
+            className="nnn-select-filter"
+            value={statusFilter}
+            onChange={e => setStatusFilter(e.target.value as any)}
+          >
+            <option value="all">Tất cả trạng thái</option>
+            <option value="active">● Đang hiển thị</option>
+            <option value="inactive">○ Đang ẩn</option>
+          </select>
+          <span className="nnn-count-badge">{finalList.length} câu hiển thị</span>
+        </div>
+      </div>
+
+      {/* ── Bảng danh sách câu hỏi Quản trị ── */}
+      <div className="nnn-q-table-card">
+        <div className="nnn-table-wrap" style={{ maxHeight: '680px' }}>
+          <table className="nnn-q-table">
+            <thead>
+              <tr>
+                <th style={{ width: '60px' }}>STT</th>
+                <th style={{ width: '130px' }}>Dạng bài</th>
+                <th style={{ minWidth: '260px' }}>Nội dung câu hỏi / Đề bài</th>
+                <th style={{ minWidth: '220px' }}>Dữ liệu / Phương án</th>
+                <th style={{ minWidth: '150px' }}>Đáp án chuẩn</th>
+                <th style={{ width: '100px', textAlign: 'center' }}>Hiển thị</th>
+                <th style={{ width: '110px', textAlign: 'center' }}>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {finalList.map((item, index) => {
+                const kindClassMap: Record<string, string> = {
+                  mcq: 'nnn-kind-mcq',
+                  fill: 'nnn-kind-fill',
+                  grammar: 'nnn-kind-grammar',
+                  dialogue: 'nnn-kind-dialogue',
+                  listening: 'nnn-kind-listening',
+                }
+
+                return (
+                  <tr key={item.uniqueId} style={{ opacity: item.status === 'inactive' ? 0.6 : 1 }}>
+                    {/* 1. STT / ID */}
+                    <td>
+                      <div style={{ fontWeight: 700, color: 'var(--text-muted)', fontSize: '12px' }}>
+                        #{index + 1}
+                      </div>
+                      <code style={{ fontSize: '10px', color: '#94a3b8' }}>ID:{item.originalId}</code>
+                    </td>
+
+                    {/* 2. Dạng bài & Nhóm */}
+                    <td>
+                      <span className={`nnn-kind-badge ${kindClassMap[item.kindType]}`}>
+                        {item.categoryLabel}
+                      </span>
+                      {item.subKind && (
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                          {item.subKind}
+                        </div>
+                      )}
+                    </td>
+
+                    {/* 3. Nội dung câu hỏi */}
+                    <td>
+                      <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px' }}>
+                        {item.promptOrQuestion}
+                      </div>
+                      {item.hintOrExplain && (
+                        <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                          💡 {item.hintOrExplain}
+                        </div>
+                      )}
+                    </td>
+
+                    {/* 4. Dữ liệu / Các phương án */}
+                    <td>
+                      {item.optionsOrData ? (
+                        <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                          {item.optionsOrData}
+                        </div>
+                      ) : (
+                        <span style={{ fontSize: '11.5px', color: '#94a3b8' }}>— Không có —</span>
+                      )}
+                    </td>
+
+                    {/* 5. Đáp án đúng */}
+                    <td>
+                      <span className="nnn-answer-pill">
+                        ✓ {item.correctAnswer}
+                      </span>
+                    </td>
+
+                    {/* 6. Toggle trạng thái */}
+                    <td style={{ textAlign: 'center' }}>
+                      <label className="nnn-toggle-switch" title={item.status === 'active' ? 'Đang bật' : 'Đang tắt'}>
+                        <input
+                          type="checkbox"
+                          checked={item.status === 'active'}
+                          onChange={() => toggleStatus(item.uniqueId)}
+                        />
+                        <span className="nnn-slider"></span>
+                      </label>
+                    </td>
+
+                    {/* 7. Nút thao tác */}
+                    <td>
+                      <div className="nnn-action-btn-group" style={{ justifyContent: 'center' }}>
+                        <button
+                          className="nnn-btn-icon"
+                          title="Xem chi tiết"
+                          onClick={() => handleOpenDetail(item)}
+                        >
+                          👁️
+                        </button>
+                        <button
+                          className="nnn-btn-icon"
+                          title="Chỉnh sửa câu hỏi"
+                          onClick={() => handleOpenEdit(item)}
+                        >
+                          ✏️
+                        </button>
+                        <button
+                          className="nnn-btn-icon delete"
+                          title="Xóa câu hỏi"
+                          onClick={() => handleOpenDelete(item)}
+                        >
+                          🗑️
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+
+              {finalList.length === 0 && (
+                <tr>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+                    🔍 Không tìm thấy câu hỏi nào phù hợp với bộ lọc hiện tại.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* ── MODAL: XEM CHI TIẾT CÂU HỎI ── */}
+      {detailModalOpen && selectedQuestion && (
+        <div className="nnn-modal-overlay" onClick={() => setDetailModalOpen(false)}>
+          <div className="nnn-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 640 }}>
+            <div className="nnn-modal-header">
+              <h3>🔍 Chi tiết câu hỏi #{selectedQuestion.originalId}</h3>
+              <button className="nnn-modal-close" onClick={() => setDetailModalOpen(false)}>✕</button>
+            </div>
+            <div className="nnn-modal-body">
+              <div className="nnn-detail-grid">
+                <div className="nnn-detail-lbl">Dạng bài tập:</div>
+                <div className="nnn-detail-val">
+                  <strong>{selectedQuestion.categoryLabel}</strong> ({selectedQuestion.subKind || 'Chuẩn'})
+                </div>
+
+                <div className="nnn-detail-lbl">Nội dung câu hỏi:</div>
+                <div className="nnn-detail-val">{selectedQuestion.promptOrQuestion}</div>
+
+                <div className="nnn-detail-lbl">Đáp án chính xác:</div>
+                <div className="nnn-detail-val">
+                  <span className="nnn-answer-pill">✓ {selectedQuestion.correctAnswer}</span>
+                </div>
+
+                <div className="nnn-detail-lbl">Dữ liệu phương án:</div>
+                <div className="nnn-detail-val">{selectedQuestion.optionsOrData || 'Không có'}</div>
+
+                <div className="nnn-detail-lbl">Giải thích / Gợi ý:</div>
+                <div className="nnn-detail-val">{selectedQuestion.hintOrExplain || 'Chưa cập nhật'}</div>
+
+                <div className="nnn-detail-lbl">Trạng thái:</div>
+                <div className="nnn-detail-val">
+                  <span className={`status-badge ${selectedQuestion.status === 'active' ? 'status-active' : 'status-inactive'}`}>
+                    {selectedQuestion.status === 'active' ? '● Đang kích hoạt' : '○ Đang tạm ẩn'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Hộp xem trước tương tác cho Admin */}
+              <div className="nnn-preview-box">
+                <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--accent)', textTransform: 'uppercase', marginBottom: 6 }}>
+                  Mô phỏng hiển thị với người học:
+                </div>
+                <p style={{ margin: 0, fontWeight: 600, fontSize: '14px', color: 'var(--text-primary)' }}>
+                  {selectedQuestion.promptOrQuestion}
+                </p>
+                {selectedQuestion.optionsOrData && (
+                  <div style={{ marginTop: '8px', fontSize: '13px', color: 'var(--text-secondary)' }}>
+                    {selectedQuestion.optionsOrData}
+                  </div>
+                )}
+                <div style={{ marginTop: '10px', fontSize: '12px', color: '#059669', fontWeight: 700 }}>
+                  ✔ Đáp án hệ thống kiểm tra: {selectedQuestion.correctAnswer}
+                </div>
+              </div>
+            </div>
+            <div className="nnn-modal-footer">
+              <button className="nnn-btn" onClick={() => setDetailModalOpen(false)}>Đóng</button>
+              <button
+                className="nnn-btn nnn-btn-primary"
+                onClick={() => {
+                  setDetailModalOpen(false)
+                  handleOpenEdit(selectedQuestion)
+                }}
+              >
+                ✏️ Chỉnh sửa câu này
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── MODAL: CHỈNH SỬA CÂU HỎI ── */}
+      {editModalOpen && selectedQuestion && (
+        <div className="nnn-modal-overlay" onClick={() => setEditModalOpen(false)}>
+          <div className="nnn-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 600 }}>
+            <div className="nnn-modal-header">
+              <h3>✏️ Chỉnh sửa câu hỏi #{selectedQuestion.originalId}</h3>
+              <button className="nnn-modal-close" onClick={() => setEditModalOpen(false)}>✕</button>
+            </div>
+            <div className="nnn-modal-body">
+              <div className="nnn-form-row">
+                <label>Dạng bài</label>
+                <input
+                  className="nnn-input nnn-input-wide"
+                  value={`${selectedQuestion.categoryLabel} (${selectedQuestion.subKind || ''})`}
+                  disabled
+                  style={{ background: '#f1f5f9' }}
+                />
+              </div>
+
+              <div className="nnn-form-row">
+                <label>Nội dung câu hỏi / Câu lệnh *</label>
+                <textarea
+                  className="nnn-input nnn-input-wide"
+                  rows={3}
+                  value={editForm.prompt}
+                  onChange={e => setEditForm(prev => ({ ...prev, prompt: e.target.value }))}
+                />
+              </div>
+
+              <div className="nnn-form-row">
+                <label>Đáp án chính xác (Hệ thống chấm điểm) *</label>
+                <input
+                  className="nnn-input nnn-input-wide"
+                  value={editForm.answer}
+                  onChange={e => setEditForm(prev => ({ ...prev, answer: e.target.value }))}
+                />
+              </div>
+
+              <div className="nnn-form-row">
+                <label>Giải thích đáp án / Gợi ý</label>
+                <textarea
+                  className="nnn-input nnn-input-wide"
+                  rows={2}
+                  value={editForm.explain}
+                  onChange={e => setEditForm(prev => ({ ...prev, explain: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="nnn-modal-footer">
+              <button className="nnn-btn" onClick={() => setEditModalOpen(false)}>Hủy</button>
+              <button className="nnn-btn nnn-btn-primary" onClick={handleSaveEdit}>Lưu thay đổi</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── MODAL: THÊM CÂU HỎI MỚI ── */}
+      {createModalOpen && (
+        <div className="nnn-modal-overlay" onClick={() => setCreateModalOpen(false)}>
+          <div className="nnn-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 620 }}>
+            <div className="nnn-modal-header">
+              <h3>＋ Thêm câu hỏi mới vào {title}</h3>
+              <button className="nnn-modal-close" onClick={() => setCreateModalOpen(false)}>✕</button>
+            </div>
+            <div className="nnn-modal-body">
+              <div className="nnn-form-row">
+                <label>Chọn dạng bài tập *</label>
+                <select
+                  className="nnn-input nnn-input-wide"
+                  value={createForm.kindType}
+                  onChange={e => setCreateForm(prev => ({ ...prev, kindType: e.target.value as any }))}
+                >
+                  <option value="mcq">Trắc nghiệm (MCQ A/B/C/D)</option>
+                  <option value="fill">Điền từ vào chỗ trống</option>
+                  <option value="grammar">Ngữ pháp (Sắp xếp / Viết câu)</option>
+                  <option value="dialogue">Hội thoại giao tiếp</option>
+                  <option value="listening">Nghe & Điền từ</option>
+                </select>
+              </div>
+
+              {createForm.kindType === 'mcq' && (
+                <div className="nnn-form-row">
+                  <label>Nhóm câu hỏi</label>
+                  <select
+                    className="nnn-input nnn-input-wide"
+                    value={createForm.group}
+                    onChange={e => setCreateForm(prev => ({ ...prev, group: e.target.value }))}
+                  >
+                    <option value="Từ vựng">Từ vựng</option>
+                    <option value="Ngữ pháp">Ngữ pháp</option>
+                    <option value="Phát âm – Thanh điệu">Phát âm – Thanh điệu</option>
+                  </select>
+                </div>
+              )}
+
+              <div className="nnn-form-row">
+                <label>Nội dung câu hỏi / Lời nhắc *</label>
+                <textarea
+                  className="nnn-input nnn-input-wide"
+                  rows={2}
+                  placeholder="Nhập nội dung câu hỏi hoặc câu văn có ___"
+                  value={createForm.question}
+                  onChange={e => setCreateForm(prev => ({ ...prev, question: e.target.value }))}
+                />
+              </div>
+
+              {createForm.kindType === 'mcq' && (
+                <div className="nnn-form-row">
+                  <label>Danh sách các lựa chọn (Mỗi dòng một lựa chọn A. B. C. D.)</label>
+                  <textarea
+                    className="nnn-input nnn-input-wide"
+                    rows={4}
+                    value={createForm.optionsStr}
+                    onChange={e => setCreateForm(prev => ({ ...prev, optionsStr: e.target.value }))}
+                  />
+                </div>
+              )}
+
+              <div className="nnn-form-row">
+                <label>Đáp án chính xác *</label>
+                <input
+                  className="nnn-input nnn-input-wide"
+                  placeholder={createForm.kindType === 'mcq' ? 'vd: A' : 'vd: từ đúng cần điền'}
+                  value={createForm.answer}
+                  onChange={e => setCreateForm(prev => ({ ...prev, answer: e.target.value }))}
+                />
+              </div>
+
+              <div className="nnn-form-row">
+                <label>Gợi ý / Giải thích đáp án</label>
+                <textarea
+                  className="nnn-input nnn-input-wide"
+                  rows={2}
+                  placeholder="Gợi ý thêm cho học viên khi làm bài"
+                  value={createForm.explain}
+                  onChange={e => setCreateForm(prev => ({ ...prev, explain: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="nnn-modal-footer">
+              <button className="nnn-btn" onClick={() => setCreateModalOpen(false)}>Hủy</button>
+              <button className="nnn-btn nnn-btn-primary" onClick={handleSaveCreate}>Thêm vào ngân hàng đề</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── MODAL: XÁC NHẬN XÓA ── */}
+      {deleteConfirmOpen && selectedQuestion && (
+        <div className="nnn-modal-overlay" onClick={() => setDeleteConfirmOpen(false)}>
+          <div className="nnn-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 450 }}>
+            <div className="nnn-modal-header">
+              <h3 style={{ color: '#ef4444' }}>⚠️ Xác nhận xóa câu hỏi</h3>
+              <button className="nnn-modal-close" onClick={() => setDeleteConfirmOpen(false)}>✕</button>
+            </div>
+            <div className="nnn-modal-body">
+              <p style={{ margin: 0, fontSize: '14px', lineHeight: 1.6 }}>
+                Bạn có chắc chắn muốn xóa câu hỏi <strong>#{selectedQuestion.originalId}</strong> ({selectedQuestion.categoryLabel}) này không?
+              </p>
+              <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '10px 14px', marginTop: '10px', fontSize: '13px', color: '#991b1b' }}>
+                "{selectedQuestion.promptOrQuestion}"
+              </div>
+            </div>
+            <div className="nnn-modal-footer">
+              <button className="nnn-btn" onClick={() => setDeleteConfirmOpen(false)}>Hủy</button>
+              <button
+                className="nnn-btn"
+                style={{ background: '#ef4444', color: 'white', borderColor: 'transparent' }}
+                onClick={handleConfirmDelete}
+              >
+                Xóa vĩnh viễn
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+

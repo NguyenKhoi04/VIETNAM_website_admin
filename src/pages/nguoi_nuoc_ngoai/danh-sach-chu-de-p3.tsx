@@ -1,0 +1,667 @@
+// ============================================================================
+// danh-sach-chu-de-p3.tsx – Quản lý danh sách chủ đề Phần 3 (Bài học theo chủ đề)
+// Dành cho: Phân vùng Người nước ngoài
+// ============================================================================
+import React, { useState } from 'react'
+import './nguoi_nuoc_ngoai_admin.css'
+
+export interface ChuDeNNN {
+  id: number
+  ma_chu_de: string
+  ten_chu_de: string
+  ten_tieng_anh: string
+  cap_do: 'A1' | 'A2' | 'B1'
+  so_tu_vung: number
+  so_mau_cau: number
+  so_bai_tap: number
+  tinh_huong: string
+  mo_ta: string
+  trang_thai: 'active' | 'inactive'
+  bai_tap_route?: string
+}
+
+const INITIAL_CHU_DE_P3: ChuDeNNN[] = [
+  {
+    id: 1,
+    ma_chu_de: 'CD01',
+    ten_chu_de: 'Chủ đề 1: Chào hỏi và Làm quen',
+    ten_tieng_anh: 'Greetings & Introductions',
+    cap_do: 'A1',
+    so_tu_vung: 24,
+    so_mau_cau: 12,
+    so_bai_tap: 15,
+    tinh_huong: 'Gặp gỡ bạn mới, giới thiệu tên, tuổi, quốc tịch và nghề nghiệp cơ bản.',
+    mo_ta: 'Học cách chào hỏi lịch sự theo lứa tuổi và vai vế trong văn hóa Việt Nam (Anh, Chị, Em, Bác...).',
+    trang_thai: 'active',
+  },
+  {
+    id: 2,
+    ma_chu_de: 'CD02',
+    ten_chu_de: 'Chủ đề 2: Gia đình và Người thân',
+    ten_tieng_anh: 'Family & Relatives',
+    cap_do: 'A1',
+    so_tu_vung: 28,
+    so_mau_cau: 10,
+    so_bai_tap: 14,
+    tinh_huong: 'Giới thiệu về các thành viên trong gia đình, các mối quan hệ họ hàng.',
+    mo_ta: 'Hệ thống danh xưng đại từ nhân xưng phức tạp nhưng đặc trưng của gia đình Việt Nam.',
+    trang_thai: 'active',
+  },
+  {
+    id: 3,
+    ma_chu_de: 'CD03',
+    ten_chu_de: 'Chủ đề 3: Thời gian, Ngày tháng và Lịch trình',
+    ten_tieng_anh: 'Time, Dates & Daily Routine',
+    cap_do: 'A1',
+    so_tu_vung: 32,
+    so_mau_cau: 14,
+    so_bai_tap: 18,
+    tinh_huong: 'Hỏi giờ, đặt lịch hẹn, nói về thời gian biểu sinh hoạt hàng ngày.',
+    mo_ta: 'Quy tắc nói giờ (hơn, kém), các ngày trong tuần, tháng và cách hẹn thời gian chính xác.',
+    trang_thai: 'active',
+  },
+  {
+    id: 4,
+    ma_chu_de: 'CD04',
+    ten_chu_de: 'Chủ đề 4: Mua sắm và Giá cả',
+    ten_tieng_anh: 'Shopping & Bargaining',
+    cap_do: 'A1',
+    so_tu_vung: 35,
+    so_mau_cau: 15,
+    so_bai_tap: 20,
+    tinh_huong: 'Đi chợ truyền thống, siêu thị, hỏi giá tiền và mặc cả lịch sự.',
+    mo_ta: 'Đơn vị tiền tệ Việt Nam Đồng (VND), từ vựng đồ vật, quần áo, kích cỡ và màu sắc.',
+    trang_thai: 'active',
+  },
+  {
+    id: 5,
+    ma_chu_de: 'CD001',
+    ten_chu_de: 'Bài tập tổng hợp theo chủ đề',
+    ten_tieng_anh: 'Comprehensive Thematic Review ',
+    cap_do: 'A2',
+    so_tu_vung: 60,
+    so_mau_cau: 25,
+    so_bai_tap: 50,
+    tinh_huong: 'Đánh giá năng lực sử dụng tiếng Việt trong các tình huống giao tiếp đời sống thực tế.',
+    mo_ta: 'Bộ đề 50 câu kiểm tra trắc nghiệm, điền từ, ngữ pháp, hội thoại và nghe hiểu nâng cao.',
+    trang_thai: 'active',
+    bai_tap_route: 'nnn-p3b5-full',
+  },
+  {
+    id: 6,
+    ma_chu_de: 'CD05',
+    ten_chu_de: 'Chủ đề 5: Ẩm thực và Nhà hàng Việt Nam',
+    ten_tieng_anh: 'Vietnamese Cuisine & Dining Out',
+    cap_do: 'A2',
+    so_tu_vung: 40,
+    so_mau_cau: 16,
+    so_bai_tap: 22,
+    tinh_huong: 'Gọi món tại quán ăn/nhà hàng, diễn đạt khẩu vị (cay, ngọt, mặn, chua, không hành).',
+    mo_ta: 'Các món ăn truyền thống nổi tiếng (Phở, Bún chả, Bánh mì, Cà phê trứng) và văn hóa ẩm thực.',
+    trang_thai: 'active',
+  },
+  {
+    id: 7,
+    ma_chu_de: 'CD06',
+    ten_chu_de: 'Chủ đề 6: Giao thông và Chỉ đường',
+    ten_tieng_anh: 'Transportation & Asking Directions',
+    cap_do: 'A2',
+    so_tu_vung: 30,
+    so_mau_cau: 14,
+    so_bai_tap: 16,
+    tinh_huong: 'Bắt taxi, xe ôm, đi xe buýt, hỏi đường và chỉ phương hướng (rẽ trái, rẽ phải, đi thẳng).',
+    mo_ta: 'Từ vựng phương tiện di chuyển và các địa điểm công cộng phổ biến ở thành phố.',
+    trang_thai: 'active',
+  },
+  {
+    id: 8,
+    ma_chu_de: 'CD07',
+    ten_chu_de: 'Chủ đề 7: Khách sạn, Du lịch và Thời tiết',
+    ten_tieng_anh: 'Travel, Hotel & Weather',
+    cap_do: 'A2',
+    so_tu_vung: 36,
+    so_mau_cau: 15,
+    so_bai_tap: 18,
+    tinh_huong: 'Đặt phòng khách sạn, check-in, hỏi thông tin các điểm tham quan du lịch tại Việt Nam.',
+    mo_ta: 'Kỹ năng giao tiếp du lịch, nói về điều kiện thời tiết 4 mùa của miền Bắc và 2 mùa miền Nam.',
+    trang_thai: 'active',
+  },
+]
+
+interface DanhSachChuDeP3Props {
+  onSelectTopic?: (routeId: string) => void
+}
+
+export default function DanhSachChuDeP3({ onSelectTopic }: DanhSachChuDeP3Props) {
+  const [topics, setTopics] = useState<ChuDeNNN[]>(INITIAL_CHU_DE_P3)
+  const [search, setSearch] = useState('')
+  const [levelFilter, setLevelFilter] = useState<'all' | 'A1' | 'A2' | 'B1'>('all')
+
+  // Modals
+  const [createModalOpen, setCreateModalOpen] = useState(false)
+  const [editModalOpen, setEditModalOpen] = useState(false)
+  const [detailModalOpen, setDetailModalOpen] = useState(false)
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false)
+  const [selectedTopic, setSelectedTopic] = useState<ChuDeNNN | null>(null)
+
+  // Form State
+  const [form, setForm] = useState<Omit<ChuDeNNN, 'id'>>({
+    ma_chu_de: '',
+    ten_chu_de: '',
+    ten_tieng_anh: '',
+    cap_do: 'A1',
+    so_tu_vung: 20,
+    so_mau_cau: 10,
+    so_bai_tap: 15,
+    tinh_huong: '',
+    mo_ta: '',
+    trang_thai: 'active',
+  })
+
+  const filtered = topics.filter(t => {
+    const matchSearch =
+      t.ten_chu_de.toLowerCase().includes(search.toLowerCase()) ||
+      t.ten_tieng_anh.toLowerCase().includes(search.toLowerCase()) ||
+      t.ma_chu_de.toLowerCase().includes(search.toLowerCase()) ||
+      t.tinh_huong.toLowerCase().includes(search.toLowerCase())
+    const matchLevel = levelFilter === 'all' || t.cap_do === levelFilter
+    return matchSearch && matchLevel
+  })
+
+  // Thống kê
+  const totalCount = topics.length
+  const activeCount = topics.filter(t => t.trang_thai === 'active').length
+  const a1Count = topics.filter(t => t.cap_do === 'A1').length
+  const a2Count = topics.filter(t => t.cap_do === 'A2').length
+  const totalVocab = topics.reduce((s, t) => s + t.so_tu_vung, 0)
+
+  // Toggle trạng thái
+  const toggleStatus = (id: number) => {
+    setTopics(prev =>
+      prev.map(t => (t.id === id ? { ...t, trang_thai: t.trang_thai === 'active' ? 'inactive' : 'active' } : t))
+    )
+  }
+
+  // Thêm mới
+  const handleOpenCreate = () => {
+    const nextNum = topics.length + 1
+    const nextCode = nextNum < 10 ? `CD0${nextNum}` : `CD${nextNum}`
+    setForm({
+      ma_chu_de: nextCode,
+      ten_chu_de: `Chủ đề ${nextNum}: `,
+      ten_tieng_anh: '',
+      cap_do: 'A1',
+      so_tu_vung: 25,
+      so_mau_cau: 12,
+      so_bai_tap: 15,
+      tinh_huong: '',
+      mo_ta: '',
+      trang_thai: 'active',
+    })
+    setCreateModalOpen(true)
+  }
+
+  const handleSaveCreate = () => {
+    if (!form.ten_chu_de.trim()) {
+      alert('Vui lòng nhập tên chủ đề!')
+      return
+    }
+    const newTopic: ChuDeNNN = {
+      ...form,
+      id: Date.now(),
+    }
+    setTopics(prev => [...prev, newTopic])
+    setCreateModalOpen(false)
+  }
+
+  // Chỉnh sửa
+  const handleOpenEdit = (topic: ChuDeNNN) => {
+    setSelectedTopic(topic)
+    setForm({
+      ma_chu_de: topic.ma_chu_de,
+      ten_chu_de: topic.ten_chu_de,
+      ten_tieng_anh: topic.ten_tieng_anh,
+      cap_do: topic.cap_do,
+      so_tu_vung: topic.so_tu_vung,
+      so_mau_cau: topic.so_mau_cau,
+      so_bai_tap: topic.so_bai_tap,
+      tinh_huong: topic.tinh_huong,
+      mo_ta: topic.mo_ta,
+      trang_thai: topic.trang_thai,
+    })
+    setEditModalOpen(true)
+  }
+
+  const handleSaveEdit = () => {
+    if (!selectedTopic) return
+    setTopics(prev =>
+      prev.map(t => (t.id === selectedTopic.id ? { ...t, ...form } : t))
+    )
+    setEditModalOpen(false)
+  }
+
+  // Xóa
+  const handleConfirmDelete = () => {
+    if (!selectedTopic) return
+    setTopics(prev => prev.filter(t => t.id !== selectedTopic.id))
+    setDeleteModalOpen(false)
+  }
+
+  return (
+    <div className="nnn-admin-container">
+      {/* ── Topbar ── */}
+      <div className="nnn-admin-topbar">
+        <div className="nnn-topbar-left">
+          <h2 className="nnn-admin-main-title">
+            🎯 Phần 3: Bài học theo chủ đề – Danh sách chủ đề
+          </h2>
+          <p className="nnn-admin-subtitle">
+            Quản trị các chủ đề giao tiếp thực tế cho người nước ngoài (Chào hỏi, Gia đình, Mua sắm, Ẩm thực, Giao thông, Du lịch)
+          </p>
+        </div>
+        <div className="nnn-topbar-actions">
+          <button className="nnn-btn nnn-btn-primary" onClick={handleOpenCreate}>
+            ＋ Thêm chủ đề mới
+          </button>
+        </div>
+      </div>
+
+      {/* ── Thống kê ── */}
+      <div className="nnn-admin-stats-bar" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}>
+        <div className="nnn-mini-stat">
+          <div className="nnn-mini-stat-icon" style={{ background: 'rgba(59,130,246,0.12)', color: '#2563eb' }}>📑</div>
+          <div>
+            <div className="nnn-mini-stat-val">{totalCount}</div>
+            <div className="nnn-mini-stat-lbl">Tổng chủ đề</div>
+          </div>
+        </div>
+        <div className="nnn-mini-stat">
+          <div className="nnn-mini-stat-icon" style={{ background: 'rgba(16,185,129,0.12)', color: '#059669' }}>✅</div>
+          <div>
+            <div className="nnn-mini-stat-val">{activeCount}</div>
+            <div className="nnn-mini-stat-lbl">Đang áp dụng</div>
+          </div>
+        </div>
+        <div className="nnn-mini-stat">
+          <div className="nnn-mini-stat-icon" style={{ background: 'rgba(139,92,246,0.12)', color: '#7c3aed' }}>🅰️</div>
+          <div>
+            <div className="nnn-mini-stat-val">{a1Count}</div>
+            <div className="nnn-mini-stat-lbl">Chủ đề A1</div>
+          </div>
+        </div>
+        <div className="nnn-mini-stat">
+          <div className="nnn-mini-stat-icon" style={{ background: 'rgba(245,158,11,0.12)', color: '#d97706' }}>🅱️</div>
+          <div>
+            <div className="nnn-mini-stat-val">{a2Count}</div>
+            <div className="nnn-mini-stat-lbl">Chủ đề A2</div>
+          </div>
+        </div>
+        <div className="nnn-mini-stat">
+          <div className="nnn-mini-stat-icon" style={{ background: 'rgba(236,72,153,0.12)', color: '#db2777' }}>🔤</div>
+          <div>
+            <div className="nnn-mini-stat-val">{totalVocab}</div>
+            <div className="nnn-mini-stat-lbl">Tổng từ vựng</div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Bộ lọc & Tìm kiếm ── */}
+      <div className="nnn-admin-controls">
+        <div className="nnn-search-box">
+          <span className="nnn-search-icon">🔍</span>
+          <input
+            type="text"
+            placeholder="Tìm theo tên chủ đề, tên tiếng Anh, tình huống giao tiếp..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </div>
+        <div className="nnn-control-group">
+          <select
+            className="nnn-select-filter"
+            value={levelFilter}
+            onChange={e => setLevelFilter(e.target.value as any)}
+          >
+            <option value="all">Tất cả cấp độ</option>
+            <option value="A1">Cấp độ A1 (Căn bản)</option>
+            <option value="A2">Cấp độ A2 (Giao tiếp tốt)</option>
+          </select>
+          <span className="nnn-count-badge">{filtered.length} chủ đề</span>
+        </div>
+      </div>
+
+      {/* ── Bảng danh sách chủ đề ── */}
+      <div className="nnn-q-table-card">
+        <div className="nnn-table-wrap">
+          <table className="nnn-q-table">
+            <thead>
+              <tr>
+                <th style={{ width: '70px' }}>Mã CĐ</th>
+                <th style={{ minWidth: '240px' }}>Tên chủ đề</th>
+                <th style={{ minWidth: '240px' }}>Tình huống giao tiếp</th>
+                <th style={{ width: '80px', textAlign: 'center' }}>Cấp độ</th>
+                <th style={{ width: '100px', textAlign: 'center' }}>Từ vựng</th>
+                <th style={{ width: '100px', textAlign: 'center' }}>Mẫu câu</th>
+                <th style={{ width: '90px', textAlign: 'center' }}>Trạng thái</th>
+                <th style={{ width: '180px', textAlign: 'center' }}>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map(t => (
+                <tr key={t.id} style={{ opacity: t.trang_thai === 'inactive' ? 0.6 : 1 }}>
+                  <td>
+                    <code style={{ fontWeight: 800, color: 'var(--accent)', fontSize: '12px' }}>
+                      {t.ma_chu_de}
+                    </code>
+                  </td>
+                  <td>
+                    <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: '3px' }}>
+                      {t.ten_chu_de}
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#64748b', fontStyle: 'italic' }}>
+                      {t.ten_tieng_anh}
+                    </div>
+                  </td>
+                  <td>
+                    <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                      {t.tinh_huong}
+                    </div>
+                  </td>
+                  <td style={{ textAlign: 'center' }}>
+                    <span className={`nnn-level-badge ${t.cap_do === 'A2' ? 'nnn-level-a2' : ''}`}>
+                      {t.cap_do}
+                    </span>
+                  </td>
+                  <td style={{ textAlign: 'center', fontSize: '13px' }}>
+                    <strong>{t.so_tu_vung}</strong> từ
+                  </td>
+                  <td style={{ textAlign: 'center', fontSize: '13px', color: 'var(--text-secondary)' }}>
+                    {t.so_mau_cau} câu
+                  </td>
+                  <td style={{ textAlign: 'center' }}>
+                    <label className="nnn-toggle-switch" title={t.trang_thai === 'active' ? 'Đang kích hoạt' : 'Đang ẩn'}>
+                      <input
+                        type="checkbox"
+                        checked={t.trang_thai === 'active'}
+                        onChange={() => toggleStatus(t.id)}
+                      />
+                      <span className="nnn-slider"></span>
+                    </label>
+                  </td>
+                  <td>
+                    <div className="nnn-action-btn-group" style={{ justifyContent: 'center' }}>
+                      {t.bai_tap_route && onSelectTopic ? (
+                        <button
+                          className="nnn-btn nnn-btn-sm nnn-btn-primary"
+                          style={{ padding: '3px 8px', fontSize: '11px', whiteSpace: 'nowrap' }}
+                          title="Vào quản lý ngân hàng bài tập của chủ đề này"
+                          onClick={() => onSelectTopic(t.bai_tap_route!)}
+                        >
+                          📝 Bài tập (50)
+                        </button>
+                      ) : null}
+                      <button
+                        className="nnn-btn-icon"
+                        title="Xem chi tiết chủ đề"
+                        onClick={() => {
+                          setSelectedTopic(t)
+                          setDetailModalOpen(true)
+                        }}
+                      >
+                        👁️
+                      </button>
+                      <button
+                        className="nnn-btn-icon"
+                        title="Chỉnh sửa chủ đề"
+                        onClick={() => handleOpenEdit(t)}
+                      >
+                        ✏️
+                      </button>
+                      <button
+                        className="nnn-btn-icon delete"
+                        title="Xóa chủ đề"
+                        onClick={() => {
+                          setSelectedTopic(t)
+                          setDeleteModalOpen(true)
+                        }}
+                      >
+                        🗑️
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={8} style={{ textAlign: 'center', padding: '36px', color: 'var(--text-muted)' }}>
+                    🔍 Không tìm thấy chủ đề nào phù hợp.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* ── MODAL: CHI TIẾT CHỦ ĐỀ ── */}
+      {detailModalOpen && selectedTopic && (
+        <div className="nnn-modal-overlay" onClick={() => setDetailModalOpen(false)}>
+          <div className="nnn-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 600 }}>
+            <div className="nnn-modal-header">
+              <h3>🔍 Chi tiết chủ đề: {selectedTopic.ma_chu_de}</h3>
+              <button className="nnn-modal-close" onClick={() => setDetailModalOpen(false)}>✕</button>
+            </div>
+            <div className="nnn-modal-body">
+              <div className="nnn-detail-grid">
+                <div className="nnn-detail-lbl">Mã chủ đề:</div>
+                <div className="nnn-detail-val"><code>{selectedTopic.ma_chu_de}</code></div>
+
+                <div className="nnn-detail-lbl">Tên chủ đề:</div>
+                <div className="nnn-detail-val">
+                  <strong>{selectedTopic.ten_chu_de}</strong>
+                  <div style={{ color: '#64748b', fontSize: '12px' }}>{selectedTopic.ten_tieng_anh}</div>
+                </div>
+
+                <div className="nnn-detail-lbl">Cấp độ:</div>
+                <div className="nnn-detail-val">
+                  <span className={`nnn-level-badge ${selectedTopic.cap_do === 'A2' ? 'nnn-level-a2' : ''}`}>
+                    {selectedTopic.cap_do}
+                  </span>
+                </div>
+
+                <div className="nnn-detail-lbl">Tình huống thực tế:</div>
+                <div className="nnn-detail-val">{selectedTopic.tinh_huong}</div>
+
+                <div className="nnn-detail-lbl">Mô tả bài học:</div>
+                <div className="nnn-detail-val">{selectedTopic.mo_ta}</div>
+
+                <div className="nnn-detail-lbl">Quy mô nội dung:</div>
+                <div className="nnn-detail-val">
+                  {selectedTopic.so_tu_vung} từ vựng cốt lõi · {selectedTopic.so_mau_cau} mẫu câu mẫu · {selectedTopic.so_bai_tap} câu bài tập
+                </div>
+              </div>
+            </div>
+            <div className="nnn-modal-footer">
+              <button className="nnn-btn" onClick={() => setDetailModalOpen(false)}>Đóng</button>
+              {selectedTopic.bai_tap_route && onSelectTopic && (
+                <button
+                  className="nnn-btn nnn-btn-primary"
+                  onClick={() => {
+                    setDetailModalOpen(false)
+                    onSelectTopic(selectedTopic.bai_tap_route!)
+                  }}
+                >
+                  📝 Đi đến Quản lý bài tập
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── MODAL: THÊM / SỬA CHỦ ĐỀ ── */}
+      {(createModalOpen || editModalOpen) && (
+        <div
+          className="nnn-modal-overlay"
+          onClick={() => {
+            setCreateModalOpen(false)
+            setEditModalOpen(false)
+          }}
+        >
+          <div className="nnn-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 620 }}>
+            <div className="nnn-modal-header">
+              <h3>{createModalOpen ? '＋ Thêm chủ đề mới' : `✏️ Chỉnh sửa ${selectedTopic?.ma_chu_de}`}</h3>
+              <button
+                className="nnn-modal-close"
+                onClick={() => {
+                  setCreateModalOpen(false)
+                  setEditModalOpen(false)
+                }}
+              >
+                ✕
+              </button>
+            </div>
+            <div className="nnn-modal-body">
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 12 }}>
+                <div className="nnn-form-row">
+                  <label>Mã chủ đề *</label>
+                  <input
+                    className="nnn-input nnn-input-wide"
+                    value={form.ma_chu_de}
+                    onChange={e => setForm(p => ({ ...p, ma_chu_de: e.target.value }))}
+                  />
+                </div>
+                <div className="nnn-form-row">
+                  <label>Cấp độ</label>
+                  <select
+                    className="nnn-input nnn-input-wide"
+                    value={form.cap_do}
+                    onChange={e => setForm(p => ({ ...p, cap_do: e.target.value as any }))}
+                  >
+                    <option value="A1">A1 (Căn bản)</option>
+                    <option value="A2">A2 (Nâng cao)</option>
+                    <option value="B1">B1 (Trung cấp)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="nnn-form-row">
+                <label>Tên chủ đề tiếng Việt *</label>
+                <input
+                  className="nnn-input nnn-input-wide"
+                  placeholder="vd: Chủ đề 1: Chào hỏi và Làm quen"
+                  value={form.ten_chu_de}
+                  onChange={e => setForm(p => ({ ...p, ten_chu_de: e.target.value }))}
+                />
+              </div>
+
+              <div className="nnn-form-row">
+                <label>Tên tiếng Anh (Tiêu đề phụ)</label>
+                <input
+                  className="nnn-input nnn-input-wide"
+                  placeholder="vd: Greetings & Introductions"
+                  value={form.ten_tieng_anh}
+                  onChange={e => setForm(p => ({ ...p, ten_tieng_anh: e.target.value }))}
+                />
+              </div>
+
+              <div className="nnn-form-row">
+                <label>Tình huống giao tiếp thực tế *</label>
+                <textarea
+                  className="nnn-input nnn-input-wide"
+                  rows={2}
+                  placeholder="vd: Đi chợ, bắt xe buýt, hỏi đường, gọi món ăn..."
+                  value={form.tinh_huong}
+                  onChange={e => setForm(p => ({ ...p, tinh_huong: e.target.value }))}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+                <div className="nnn-form-row">
+                  <label>Số từ vựng</label>
+                  <input
+                    type="number"
+                    className="nnn-input nnn-input-wide"
+                    value={form.so_tu_vung}
+                    onChange={e => setForm(p => ({ ...p, so_tu_vung: Number(e.target.value) || 0 }))}
+                  />
+                </div>
+                <div className="nnn-form-row">
+                  <label>Số mẫu câu</label>
+                  <input
+                    type="number"
+                    className="nnn-input nnn-input-wide"
+                    value={form.so_mau_cau}
+                    onChange={e => setForm(p => ({ ...p, so_mau_cau: Number(e.target.value) || 0 }))}
+                  />
+                </div>
+                <div className="nnn-form-row">
+                  <label>Số câu bài tập</label>
+                  <input
+                    type="number"
+                    className="nnn-input nnn-input-wide"
+                    value={form.so_bai_tap}
+                    onChange={e => setForm(p => ({ ...p, so_bai_tap: Number(e.target.value) || 0 }))}
+                  />
+                </div>
+              </div>
+
+              <div className="nnn-form-row">
+                <label>Mô tả chi tiết</label>
+                <textarea
+                  className="nnn-input nnn-input-wide"
+                  rows={2}
+                  value={form.mo_ta}
+                  onChange={e => setForm(p => ({ ...p, mo_ta: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="nnn-modal-footer">
+              <button
+                className="nnn-btn"
+                onClick={() => {
+                  setCreateModalOpen(false)
+                  setEditModalOpen(false)
+                }}
+              >
+                Hủy
+              </button>
+              <button
+                className="nnn-btn nnn-btn-primary"
+                onClick={createModalOpen ? handleSaveCreate : handleSaveEdit}
+              >
+                {createModalOpen ? 'Thêm chủ đề' : 'Lưu thay đổi'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── MODAL: XÓA CHỦ ĐỀ ── */}
+      {deleteModalOpen && selectedTopic && (
+        <div className="nnn-modal-overlay" onClick={() => setDeleteModalOpen(false)}>
+          <div className="nnn-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 420 }}>
+            <div className="nnn-modal-header">
+              <h3 style={{ color: '#ef4444' }}>⚠️ Xác nhận xóa chủ đề</h3>
+              <button className="nnn-modal-close" onClick={() => setDeleteModalOpen(false)}>✕</button>
+            </div>
+            <div className="nnn-modal-body">
+              <p>Bạn có chắc chắn muốn xóa <strong>{selectedTopic.ten_chu_de}</strong> không?</p>
+            </div>
+            <div className="nnn-modal-footer">
+              <button className="nnn-btn" onClick={() => setDeleteModalOpen(false)}>Hủy</button>
+              <button
+                className="nnn-btn"
+                style={{ background: '#ef4444', color: 'white', borderColor: 'transparent' }}
+                onClick={handleConfirmDelete}
+              >
+                Xóa ngay
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+

@@ -462,36 +462,47 @@ export const sidebarZones: SidebarZone[] = [
     items: [
       { id: 'nnn-tong-quan', label: 'Tổng quan', icon: '📊' },
 
-      // ── Quản lý bài tập ──
+      // ── Phần 2: Luyện phát âm ──
       {
-        id: 'nnn-bai-tap',
-        label: 'Quản lý bài tập',
-        icon: '📝',
+        id: 'nnn-phan2-phat-am',
+        label: 'Phần 2: Luyện phát âm',
+        icon: '🗣️',
         children: [
+          { id: 'nnn-p2-danh-sach', label: 'Danh sách bài học', icon: '📋' },
           {
             id: 'nnn-phan2-bai4',
-            label: 'Phần 2 – Bài 4 (A1)',
+            label: 'Bài 4: Bài tập tổng hợp (A1)',
             icon: '📘',
             children: [
+              { id: 'nnn-p2b4-full',         label: 'Tất cả câu hỏi',   icon: '📖' },
               { id: 'nnn-p2b4-trac-nghiem',  label: 'Trắc nghiệm',      icon: '🔡' },
               { id: 'nnn-p2b4-dien-tu',      label: 'Điền từ',          icon: '✏️' },
               { id: 'nnn-p2b4-ngu-phap',     label: 'Ngữ pháp',         icon: '📋' },
               { id: 'nnn-p2b4-hoi-thoai',    label: 'Hội thoại',        icon: '💬' },
               { id: 'nnn-p2b4-nghe',         label: 'Nghe & Điền từ',   icon: '🎧' },
-              { id: 'nnn-p2b4-full',         label: 'Xem toàn bộ bài',  icon: '📖' },
             ],
           },
+        ],
+      },
+
+      // ── Phần 3: Bài học theo chủ đề ──
+      {
+        id: 'nnn-phan3-chu-de',
+        label: 'Phần 3: Bài theo chủ đề',
+        icon: '🎯',
+        children: [
+          { id: 'nnn-p3-danh-sach', label: 'Danh sách chủ đề', icon: '📑' },
           {
             id: 'nnn-phan3-bai5',
-            label: 'Phần 3 – Bài 5 (A2)',
+            label: 'Bài 5: Bài tập tổng hợp (A2)',
             icon: '📗',
             children: [
+              { id: 'nnn-p3b5-full',         label: 'Tất cả câu hỏi',   icon: '📖' },
               { id: 'nnn-p3b5-trac-nghiem',  label: 'Trắc nghiệm',      icon: '🔡' },
               { id: 'nnn-p3b5-dien-tu',      label: 'Điền từ',          icon: '✏️' },
               { id: 'nnn-p3b5-ngu-phap',     label: 'Ngữ pháp',         icon: '📋' },
               { id: 'nnn-p3b5-hoi-thoai',    label: 'Hội thoại',        icon: '💬' },
               { id: 'nnn-p3b5-nghe',         label: 'Nghe & Điền từ',   icon: '🎧' },
-              { id: 'nnn-p3b5-full',         label: 'Xem toàn bộ bài',  icon: '📖' },
             ],
           },
         ],

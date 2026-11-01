@@ -29,6 +29,8 @@ import NguPhapNNN  from "./nguoi_nuoc_ngoai/ngu-phap-nnn";
 import KetQuaNNN   from "./nguoi_nuoc_ngoai/ket-qua-nnn";
 import Phan2Bai4   from "./nguoi_nuoc_ngoai/phan2bai4";
 import Phan3Bai5   from "./nguoi_nuoc_ngoai/phan3bai5";
+import DanhSachBaiHocP2 from "./nguoi_nuoc_ngoai/danh-sach-bai-hoc-p2";
+import DanhSachChuDeP3  from "./nguoi_nuoc_ngoai/danh-sach-chu-de-p3";
 
 export default function TrangChu() {
   const navigate = useNavigate();
@@ -193,6 +195,16 @@ export default function TrangChu() {
       // ── Người nước ngoài ──────────────────────────
       case "nnn-tong-quan":
         return <TongQuanNNN />;
+
+      // Phần 2: Luyện phát âm
+      case "nnn-p2-danh-sach":
+      case "nnn-phan2-phat-am":
+        return <DanhSachBaiHocP2 onSelectLesson={(id) => setActiveItem(id)} />;
+
+      // Phần 3: Bài học theo chủ đề
+      case "nnn-p3-danh-sach":
+      case "nnn-phan3-chu-de":
+        return <DanhSachChuDeP3 onSelectTopic={(id) => setActiveItem(id)} />;
 
       case "nnn-tu-vung":
         return <TuVungNNN />;
