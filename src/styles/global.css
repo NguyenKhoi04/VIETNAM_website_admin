@@ -103,25 +103,55 @@ input {
   background: var(--primary-dark);
 }
 
-/* ===== LAYOUT ===== */
+/* ===== LAYOUT (CỐ ĐỊNH HEADER, FOOTER, SIDEBAR VÀ CUỘN NỘI DUNG ĐỘC LẬP) ===== */
 .app-layout {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
 }
 
 .content-wrapper {
   display: flex;
   flex: 1;
-  padding-top: var(--header-height);
-  padding-bottom: var(--footer-height);
+  height: calc(100vh - var(--header-height) - var(--footer-height));
+  margin-top: var(--header-height);
+  margin-bottom: var(--footer-height);
+  overflow: hidden;
+  position: relative;
 }
 
 .main-content {
   flex: 1;
+  height: 100%;
   padding: 28px 32px;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
   transition: var(--transition);
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(94, 184, 212, 0.4) rgba(94, 184, 212, 0.05);
+}
+
+/* Custom Scrollbar cho Main Content */
+.main-content::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.main-content::-webkit-scrollbar-track {
+  background: rgba(94, 184, 212, 0.05);
+  border-radius: 8px;
+}
+
+.main-content::-webkit-scrollbar-thumb {
+  background: rgba(94, 184, 212, 0.4);
+  border-radius: 8px;
+  transition: background 0.2s;
+}
+
+.main-content::-webkit-scrollbar-thumb:hover {
+  background: var(--primary);
 }
 
 /* ===== GLASS CARD ===== */
@@ -269,15 +299,40 @@ input {
 .sidebar {
   width: var(--sidebar-width);
   min-width: var(--sidebar-width);
+  height: 100%;
+  flex-shrink: 0;
   background: var(--bg-sidebar);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-right: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
+  box-shadow: 2px 0 10px rgba(94, 184, 212, 0.08);
   overflow-y: auto;
   overflow-x: hidden;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(94, 184, 212, 0.45) transparent;
   transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
+  z-index: 100;
+}
+
+/* Custom Scrollbar cho Sidebar */
+.sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+  background: rgba(94, 184, 212, 0.35);
+  border-radius: 10px;
+  transition: background 0.2s ease;
+}
+
+.sidebar:hover::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--primary), var(--accent));
 }
 
 .sidebar.collapsed {
@@ -288,6 +343,12 @@ input {
 }
 
 .sidebar-header {
+  position: sticky;
+  top: 0;
+  background: var(--bg-sidebar);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  z-index: 10;
   padding: 20px 16px 12px;
   font-size: 11px;
   font-weight: 600;

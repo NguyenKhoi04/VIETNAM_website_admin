@@ -835,6 +835,567 @@ app.delete('/api/chu-am-van/:id', (req, res) => {
   });
 });
 
+// ============================================================================
+// ── PHÂN VÙNG: NGƯỜI NƯỚC NGOÀI (bai_hoc_nn, phan_bai_nn, bai_tap_ky_nang, tu_vung, cau_hoi_nn, ket_qua_chinh_ta, ky_nang)
+// ============================================================================
+
+// 1. BAI_HOC_NN (Danh sách bài học / chủ đề)
+app.get('/api/bai-hoc-nn', (req, res) => {
+  const { loai_phan, cap_do } = req.query;
+  let sql = 'SELECT * FROM bai_hoc_nn';
+  const conditions = [];
+  const params = [];
+
+  if (loai_phan) {
+    conditions.push('loai_phan = ?');
+    params.push(loai_phan);
+  }
+  if (cap_do) {
+    conditions.push('cap_do = ?');
+    params.push(cap_do);
+  }
+
+  if (conditions.length > 0) {
+    sql += ' WHERE ' + conditions.join(' AND ');
+  }
+  sql += ' ORDER BY thu_tu ASC, id ASC';
+
+  db.query(sql, params, (err, results) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json(results);
+  });
+});
+
+app.get('/api/bai-hoc-nn/:id', (req, res) => {
+  db.query('SELECT * FROM bai_hoc_nn WHERE id = ?', [req.params.id], (err, results) => {
+    if (err) return res.status(500).json({ error: err.message });
+    if (results.length === 0) return res.status(404).json({ message: 'Không tìm thấy bài học' });
+    res.json(results[0]);
+  });
+});
+
+app.post('/api/bai-hoc-nn', (req, res) => {
+  const {
+    loai_phan,
+    ma_bai,
+    bo_bai,
+    so_bai,
+    ten_bai_vn,
+    ten_bai_en,
+    mo_ta_vn,
+    mo_ta_en,
+    cap_do,
+    thu_tu,
+    trang_thai,
+    roadmap_x,
+    roadmap_y,
+  } = req.body;
+
+  const sql = `
+    INSERT INTO bai_hoc_nn 
+    (loai_phan, ma_bai, bo_bai, so_bai, ten_bai_vn, ten_bai_en, mo_ta_vn, mo_ta_en, cap_do, thu_tu, trang_thai, roadmap_x, roadmap_y)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `;
+
+  const params = [
+    loai_phan || 'chu_de',
+    ma_bai,
+    Number(bo_bai) || 1,
+    Number(so_bai) || 1,
+    ten_bai_vn,
+    ten_bai_en || '',
+    mo_ta_vn || null,
+    mo_ta_en || null,
+    cap_do || 'A1',
+    Number(thu_tu) || 1,
+    trang_thai !== undefined ? Number(trang_thai) : 1,
+    roadmap_x !== undefined ? Number(roadmap_x) : 50,
+    roadmap_y !== undefined ? Number(roadmap_y) : 50,
+  ];
+
+  db.query(sql, params, (err, result) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json({ id: result.insertId, message: 'Thêm bài học/chủ đề thành công!' });
+  });
+});
+
+app.put('/api/bai-hoc-nn/:id', (req, res) => {
+  const {
+    loai_phan,
+    ma_bai,
+    bo_bai,
+    so_bai,
+    ten_bai_vn,
+    ten_bai_en,
+    mo_ta_vn,
+    mo_ta_en,
+    cap_do,
+    thu_tu,
+    trang_thai,
+    roadmap_x,
+    roadmap_y,
+  } = req.body;
+
+  const sql = `
+    UPDATE bai_hoc_nn SET 
+      loai_phan = COALESCE(?, loai_phan),
+      ma_bai = COALESCE(?, ma_bai),
+      bo_bai = COALESCE(?, bo_bai),
+      so_bai = COALESCE(?, so_bai),
+      ten_bai_vn = COALESCE(?, ten_bai_vn),
+      ten_bai_en = COALESCE(?, ten_bai_en),
+      mo_ta_vn = ?,
+      mo_ta_en = ?,
+      cap_do = COALESCE(?, cap_do),
+      thu_tu = COALESCE(?, thu_tu),
+      trang_thai = COALESCE(?, trang_thai),
+      roadmap_x = COALESCE(?, roadmap_x),
+      roadmap_y = COALESCE(?, roadmap_y)
+    WHERE id = ?
+  `;
+
+  const params = [
+    loai_phan,
+    ma_bai,
+    bo_bai !== undefined ? Number(bo_bai) : null,
+    so_bai !== undefined ? Number(so_bai) : null,
+    ten_bai_vn,
+    ten_bai_en,
+    mo_ta_vn,
+    mo_ta_en,
+    cap_do,
+    thu_tu !== undefined ? Number(thu_tu) : null,
+    trang_thai !== undefined ? Number(trang_thai) : null,
+    roadmap_x !== undefined ? Number(roadmap_x) : null,
+    roadmap_y !== undefined ? Number(roadmap_y) : null,
+    req.params.id,
+  ];
+
+  db.query(sql, params, (err) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json({ message: 'Cập nhật bài học/chủ đề thành công!' });
+  });
+});
+
+app.delete('/api/bai-hoc-nn/:id', (req, res) => {
+  db.query('DELETE FROM bai_hoc_nn WHERE id = ?', [req.params.id], (err) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json({ message: 'Xóa bài học/chủ đề thành công!' });
+  });
+});
+
+// 2. PHAN_BAI_NN (Các phần nội dung nhỏ bên trong bài học)
+app.get('/api/phan-bai-nn', (req, res) => {
+  const { bai_hoc_id } = req.query;
+  let sql = 'SELECT * FROM phan_bai_nn';
+  const params = [];
+  if (bai_hoc_id) {
+    sql += ' WHERE bai_hoc_id = ?';
+    params.push(bai_hoc_id);
+  }
+  sql += ' ORDER BY so_phan ASC, id ASC';
+
+  db.query(sql, params, (err, results) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json(results);
+  });
+});
+
+app.post('/api/phan-bai-nn', (req, res) => {
+  const { bai_hoc_id, so_phan, ten_phan_vn, ten_phan_en, noi_dung } = req.body;
+  const sql = `
+    INSERT INTO phan_bai_nn (bai_hoc_id, so_phan, ten_phan_vn, ten_phan_en, noi_dung)
+    VALUES (?, ?, ?, ?, ?)
+  `;
+  db.query(
+    sql,
+    [Number(bai_hoc_id), Number(so_phan) || 1, ten_phan_vn, ten_phan_en || '', noi_dung || ''],
+    (err, result) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ id: result.insertId, message: 'Thêm phần bài thành công!' });
+    }
+  );
+});
+
+app.put('/api/phan-bai-nn/:id', (req, res) => {
+  const { so_phan, ten_phan_vn, ten_phan_en, noi_dung } = req.body;
+  const sql = `
+    UPDATE phan_bai_nn SET
+      so_phan = COALESCE(?, so_phan),
+      ten_phan_vn = COALESCE(?, ten_phan_vn),
+      ten_phan_en = COALESCE(?, ten_phan_en),
+      noi_dung = COALESCE(?, noi_dung)
+    WHERE id = ?
+  `;
+  db.query(sql, [so_phan, ten_phan_vn, ten_phan_en, noi_dung, req.params.id], (err) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json({ message: 'Cập nhật phần bài thành công!' });
+  });
+});
+
+app.delete('/api/phan-bai-nn/:id', (req, res) => {
+  db.query('DELETE FROM phan_bai_nn WHERE id = ?', [req.params.id], (err) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json({ message: 'Xóa phần bài thành công!' });
+  });
+});
+
+// 3. KY_NANG (Danh sách kỹ năng)
+app.get('/api/ky-nang-nn', (req, res) => {
+  db.query('SELECT * FROM ky_nang ORDER BY id_ky_nang ASC', (err, results) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json(results);
+  });
+});
+
+// 4. BAI_TAP_KY_NANG (Bài tập theo kỹ năng)
+app.get('/api/bai-tap-ky-nang', (req, res) => {
+  const { bai_hoc_id, ky_nang_id } = req.query;
+  let sql = `
+    SELECT b.*, k.ten_ky_nang, k.ma_ky_nang, k.icon as ky_nang_icon
+    FROM bai_tap_ky_nang b
+    LEFT JOIN ky_nang k ON b.ky_nang_id = k.id_ky_nang
+  `;
+  const conditions = [];
+  const params = [];
+
+  if (bai_hoc_id) {
+    conditions.push('b.bai_hoc_id = ?');
+    params.push(bai_hoc_id);
+  }
+  if (ky_nang_id) {
+    conditions.push('b.ky_nang_id = ?');
+    params.push(ky_nang_id);
+  }
+
+  if (conditions.length > 0) {
+    sql += ' WHERE ' + conditions.join(' AND ');
+  }
+  sql += ' ORDER BY b.thu_tu ASC, b.id ASC';
+
+  db.query(sql, params, (err, results) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json(results);
+  });
+});
+
+app.post('/api/bai-tap-ky-nang', upload.fields([{ name: 'am_thanh' }, { name: 'hinh_anh' }]), (req, res) => {
+  const { bai_hoc_id, ky_nang_id, tu_tv, goi_y, thu_tu } = req.body;
+  const am_thanh = req.files && req.files['am_thanh'] ? `/uploads/${req.files['am_thanh'][0].filename}` : req.body.am_thanh || null;
+  const hinh_anh = req.files && req.files['hinh_anh'] ? `/uploads/${req.files['hinh_anh'][0].filename}` : req.body.hinh_anh || null;
+
+  const sql = `
+    INSERT INTO bai_tap_ky_nang (bai_hoc_id, ky_nang_id, tu_tv, goi_y, am_thanh, hinh_anh, thu_tu)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `;
+  db.query(
+    sql,
+    [Number(bai_hoc_id), Number(ky_nang_id), tu_tv, goi_y || null, am_thanh, hinh_anh, Number(thu_tu) || 1],
+    (err, result) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ id: result.insertId, message: 'Thêm bài tập kỹ năng thành công!' });
+    }
+  );
+});
+
+app.put('/api/bai-tap-ky-nang/:id', upload.fields([{ name: 'am_thanh' }, { name: 'hinh_anh' }]), (req, res) => {
+  const { bai_hoc_id, ky_nang_id, tu_tv, goi_y, thu_tu } = req.body;
+  let am_thanh = req.body.am_thanh;
+  let hinh_anh = req.body.hinh_anh;
+  if (req.files && req.files['am_thanh']) am_thanh = `/uploads/${req.files['am_thanh'][0].filename}`;
+  if (req.files && req.files['hinh_anh']) hinh_anh = `/uploads/${req.files['hinh_anh'][0].filename}`;
+
+  const sql = `
+    UPDATE bai_tap_ky_nang SET
+      bai_hoc_id = COALESCE(?, bai_hoc_id),
+      ky_nang_id = COALESCE(?, ky_nang_id),
+      tu_tv = COALESCE(?, tu_tv),
+      goi_y = ?,
+      am_thanh = COALESCE(?, am_thanh),
+      hinh_anh = COALESCE(?, hinh_anh),
+      thu_tu = COALESCE(?, thu_tu)
+    WHERE id = ?
+  `;
+  db.query(
+    sql,
+    [bai_hoc_id, ky_nang_id, tu_tv, goi_y, am_thanh, hinh_anh, thu_tu, req.params.id],
+    (err) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ message: 'Cập nhật bài tập kỹ năng thành công!' });
+    }
+  );
+});
+
+app.delete('/api/bai-tap-ky-nang/:id', (req, res) => {
+  db.query('DELETE FROM bai_tap_ky_nang WHERE id = ?', [req.params.id], (err) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json({ message: 'Xóa bài tập kỹ năng thành công!' });
+  });
+});
+
+// 5. TU_VUNG (Bảng từ vựng từng bài học)
+app.get('/api/tu-vung', (req, res) => {
+  const { bai_hoc_id } = req.query;
+  let sql = 'SELECT * FROM tu_vung';
+  const params = [];
+  if (bai_hoc_id) {
+    sql += ' WHERE bai_hoc_id = ?';
+    params.push(bai_hoc_id);
+  }
+  sql += ' ORDER BY thu_tu ASC, id ASC';
+
+  db.query(sql, params, (err, results) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json(results);
+  });
+});
+
+app.post('/api/tu-vung', upload.fields([{ name: 'am_thanh' }, { name: 'hinh_anh' }]), (req, res) => {
+  const { bai_hoc_id, tu_tv, loai_tu, nghia_en, vi_du, thu_tu } = req.body;
+  const am_thanh = req.files && req.files['am_thanh'] ? `/uploads/${req.files['am_thanh'][0].filename}` : req.body.am_thanh || null;
+  const hinh_anh = req.files && req.files['hinh_anh'] ? `/uploads/${req.files['hinh_anh'][0].filename}` : req.body.hinh_anh || null;
+
+  const sql = `
+    INSERT INTO tu_vung (bai_hoc_id, tu_tv, loai_tu, nghia_en, am_thanh, hinh_anh, vi_du, thu_tu)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `;
+  db.query(
+    sql,
+    [Number(bai_hoc_id), tu_tv, loai_tu || 'N', nghia_en, am_thanh, hinh_anh, vi_du || null, Number(thu_tu) || 1],
+    (err, result) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ id: result.insertId, message: 'Thêm từ vựng thành công!' });
+    }
+  );
+});
+
+app.put('/api/tu-vung/:id', upload.fields([{ name: 'am_thanh' }, { name: 'hinh_anh' }]), (req, res) => {
+  const { bai_hoc_id, tu_tv, loai_tu, nghia_en, vi_du, thu_tu } = req.body;
+  let am_thanh = req.body.am_thanh;
+  let hinh_anh = req.body.hinh_anh;
+  if (req.files && req.files['am_thanh']) am_thanh = `/uploads/${req.files['am_thanh'][0].filename}`;
+  if (req.files && req.files['hinh_anh']) hinh_anh = `/uploads/${req.files['hinh_anh'][0].filename}`;
+
+  const sql = `
+    UPDATE tu_vung SET
+      bai_hoc_id = COALESCE(?, bai_hoc_id),
+      tu_tv = COALESCE(?, tu_tv),
+      loai_tu = COALESCE(?, loai_tu),
+      nghia_en = COALESCE(?, nghia_en),
+      am_thanh = COALESCE(?, am_thanh),
+      hinh_anh = COALESCE(?, hinh_anh),
+      vi_du = ?,
+      thu_tu = COALESCE(?, thu_tu)
+    WHERE id = ?
+  `;
+  db.query(
+    sql,
+    [bai_hoc_id, tu_tv, loai_tu, nghia_en, am_thanh, hinh_anh, vi_du, thu_tu, req.params.id],
+    (err) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ message: 'Cập nhật từ vựng thành công!' });
+    }
+  );
+});
+
+app.delete('/api/tu-vung/:id', (req, res) => {
+  db.query('DELETE FROM tu_vung WHERE id = ?', [req.params.id], (err) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json({ message: 'Xóa từ vựng thành công!' });
+  });
+});
+
+// 6. CAU_HOI_NN (Ngân hàng câu hỏi bài tập 5 dạng)
+app.get('/api/cau-hoi-nn', (req, res) => {
+  const { bai_hoc_id, dang_bai } = req.query;
+  let sql = 'SELECT * FROM cau_hoi_nn';
+  const conditions = [];
+  const params = [];
+
+  if (bai_hoc_id) {
+    conditions.push('bai_hoc_id = ?');
+    params.push(bai_hoc_id);
+  }
+  if (dang_bai) {
+    conditions.push('dang_bai = ?');
+    params.push(dang_bai);
+  }
+
+  if (conditions.length > 0) {
+    sql += ' WHERE ' + conditions.join(' AND ');
+  }
+  sql += ' ORDER BY thu_tu ASC, id ASC';
+
+  db.query(sql, params, (err, results) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json(results);
+  });
+});
+
+app.post('/api/cau-hoi-nn', upload.fields([{ name: 'am_thanh' }, { name: 'hinh_anh' }]), (req, res) => {
+  const {
+    bai_hoc_id,
+    dang_bai,
+    phan_loai_phu,
+    de_bai,
+    chu_thich,
+    du_lieu_phuong_an,
+    dap_an_chuan,
+    hien_thi,
+    thu_tu,
+  } = req.body;
+
+  const am_thanh = req.files && req.files['am_thanh'] ? `/uploads/${req.files['am_thanh'][0].filename}` : req.body.am_thanh || null;
+  const hinh_anh = req.files && req.files['hinh_anh'] ? `/uploads/${req.files['hinh_anh'][0].filename}` : req.body.hinh_anh || null;
+
+  let optionsJson = du_lieu_phuong_an;
+  if (typeof optionsJson === 'string') {
+    try {
+      optionsJson = JSON.parse(optionsJson);
+    } catch {
+      optionsJson = { text: du_lieu_phuong_an };
+    }
+  }
+
+  const sql = `
+    INSERT INTO cau_hoi_nn 
+    (bai_hoc_id, dang_bai, phan_loai_phu, de_bai, chu_thich, du_lieu_phuong_an, dap_an_chuan, am_thanh, hinh_anh, hien_thi, thu_tu)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `;
+
+  db.query(
+    sql,
+    [
+      Number(bai_hoc_id),
+      dang_bai || 'trac_nghiem',
+      phan_loai_phu || null,
+      de_bai,
+      chu_thich || null,
+      JSON.stringify(optionsJson || {}),
+      dap_an_chuan,
+      am_thanh,
+      hinh_anh,
+      hien_thi !== undefined ? Number(hien_thi) : 1,
+      Number(thu_tu) || 1,
+    ],
+    (err, result) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ id: result.insertId, message: 'Thêm câu hỏi thành công!' });
+    }
+  );
+});
+
+app.put('/api/cau-hoi-nn/:id', upload.fields([{ name: 'am_thanh' }, { name: 'hinh_anh' }]), (req, res) => {
+  const {
+    bai_hoc_id,
+    dang_bai,
+    phan_loai_phu,
+    de_bai,
+    chu_thich,
+    du_lieu_phuong_an,
+    dap_an_chuan,
+    hien_thi,
+    thu_tu,
+  } = req.body;
+
+  let am_thanh = req.body.am_thanh;
+  let hinh_anh = req.body.hinh_anh;
+  if (req.files && req.files['am_thanh']) am_thanh = `/uploads/${req.files['am_thanh'][0].filename}`;
+  if (req.files && req.files['hinh_anh']) hinh_anh = `/uploads/${req.files['hinh_anh'][0].filename}`;
+
+  let optionsJson = du_lieu_phuong_an;
+  if (typeof optionsJson === 'string') {
+    try {
+      optionsJson = JSON.parse(optionsJson);
+    } catch {
+      optionsJson = null;
+    }
+  }
+
+  const sql = `
+    UPDATE cau_hoi_nn SET
+      bai_hoc_id = COALESCE(?, bai_hoc_id),
+      dang_bai = COALESCE(?, dang_bai),
+      phan_loai_phu = ?,
+      de_bai = COALESCE(?, de_bai),
+      chu_thich = ?,
+      du_lieu_phuong_an = COALESCE(?, du_lieu_phuong_an),
+      dap_an_chuan = COALESCE(?, dap_an_chuan),
+      am_thanh = COALESCE(?, am_thanh),
+      hinh_anh = COALESCE(?, hinh_anh),
+      hien_thi = COALESCE(?, hien_thi),
+      thu_tu = COALESCE(?, thu_tu)
+    WHERE id = ?
+  `;
+
+  db.query(
+    sql,
+    [
+      bai_hoc_id,
+      dang_bai,
+      phan_loai_phu,
+      de_bai,
+      chu_thich,
+      optionsJson ? JSON.stringify(optionsJson) : null,
+      dap_an_chuan,
+      am_thanh,
+      hinh_anh,
+      hien_thi,
+      thu_tu,
+      req.params.id,
+    ],
+    (err) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ message: 'Cập nhật câu hỏi thành công!' });
+    }
+  );
+});
+
+app.delete('/api/cau-hoi-nn/:id', (req, res) => {
+  db.query('DELETE FROM cau_hoi_nn WHERE id = ?', [req.params.id], (err) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json({ message: 'Xóa câu hỏi thành công!' });
+  });
+});
+
+// 7. KET_QUA_CHINH_TA (Lịch sử kết quả bài tập chính tả)
+app.get('/api/ket-qua-chinh-ta', (req, res) => {
+  const { nguoi_dung_id } = req.query;
+  let sql = `
+    SELECT k.*, u.ho_ten, u.ten_dangnhap, b.tu_tv, b.goi_y
+    FROM ket_qua_chinh_ta k
+    LEFT JOIN nguoi_dung u ON k.nguoi_dung_id = u.id_nguoi_dung
+    LEFT JOIN bai_tap_ky_nang b ON k.bai_tap_id = b.id
+  `;
+  const params = [];
+  if (nguoi_dung_id) {
+    sql += ' WHERE k.nguoi_dung_id = ?';
+    params.push(nguoi_dung_id);
+  }
+  sql += ' ORDER BY k.ngay_lam DESC';
+
+  db.query(sql, params, (err, results) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json(results);
+  });
+});
+
+app.post('/api/ket-qua-chinh-ta', (req, res) => {
+  const { nguoi_dung_id, bai_tap_id, dap_an_nguoi_dung, dung_sai } = req.body;
+  const sql = `
+    INSERT INTO ket_qua_chinh_ta (nguoi_dung_id, bai_tap_id, dap_an_nguoi_dung, dung_sai)
+    VALUES (?, ?, ?, ?)
+  `;
+  db.query(
+    sql,
+    [Number(nguoi_dung_id), Number(bai_tap_id), dap_an_nguoi_dung, Number(dung_sai) || 0],
+    (err, result) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ id: result.insertId, message: 'Ghi nhận kết quả chính tả thành công!' });
+    }
+  );
+});
+
 
 
 

@@ -31,6 +31,7 @@ import Phan2Bai4   from "./nguoi_nuoc_ngoai/phan2bai4";
 import Phan3Bai5   from "./nguoi_nuoc_ngoai/phan3bai5";
 import DanhSachBaiHocP2 from "./nguoi_nuoc_ngoai/danh-sach-bai-hoc-p2";
 import DanhSachChuDeP3  from "./nguoi_nuoc_ngoai/danh-sach-chu-de-p3";
+import QuanLyChuongTrinhNN from "./nguoi_nuoc_ngoai/chuong_trinh_nn/QuanLyChuongTrinhNN";
 
 export default function TrangChu() {
   const navigate = useNavigate();
@@ -196,14 +197,28 @@ export default function TrangChu() {
       case "nnn-tong-quan":
         return <TongQuanNNN />;
 
+      // Trung tâm Lộ trình học 3 Phần (Game Duolingo)
+      case "nnn-chuong-trinh":
+        return <QuanLyChuongTrinhNN initialPart="chu_de" onNavigateQuiz={(route) => setActiveItem(route)} />;
+
+      // Phần 1: Ngữ âm và chữ viết
+      case "nnn-phan1-ngu-am":
+      case "nnn-p1-roadmap":
+      case "nnn-p1-danh-sach":
+        return <QuanLyChuongTrinhNN initialPart="ngu_am" onNavigateQuiz={(route) => setActiveItem(route)} />;
+
       // Phần 2: Luyện phát âm
-      case "nnn-p2-danh-sach":
       case "nnn-phan2-phat-am":
+      case "nnn-p2-roadmap":
+        return <QuanLyChuongTrinhNN initialPart="phat_am" onNavigateQuiz={(route) => setActiveItem(route)} />;
+      case "nnn-p2-danh-sach":
         return <DanhSachBaiHocP2 onSelectLesson={(id) => setActiveItem(id)} />;
 
       // Phần 3: Bài học theo chủ đề
-      case "nnn-p3-danh-sach":
       case "nnn-phan3-chu-de":
+      case "nnn-p3-roadmap":
+        return <QuanLyChuongTrinhNN initialPart="chu_de" onNavigateQuiz={(route) => setActiveItem(route)} />;
+      case "nnn-p3-danh-sach":
         return <DanhSachChuDeP3 onSelectTopic={(id) => setActiveItem(id)} />;
 
       case "nnn-tu-vung":

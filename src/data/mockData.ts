@@ -462,13 +462,28 @@ export const sidebarZones: SidebarZone[] = [
     items: [
       { id: 'nnn-tong-quan', label: 'Tổng quan', icon: '📊' },
 
+      // ── Trung tâm chương trình học 3 Phần & Lộ trình Duolingo ──
+      { id: 'nnn-chuong-trinh', label: 'Lộ trình học (3 Phần)', icon: '🎮' },
+
+      // ── Phần 1: Ngữ âm và chữ viết ──
+      {
+        id: 'nnn-phan1-ngu-am',
+        label: 'Phần 1: Ngữ âm & Chữ viết',
+        icon: '🔤',
+        children: [
+          { id: 'nnn-p1-roadmap', label: 'Lộ trình Game Duolingo', icon: '🎮' },
+          { id: 'nnn-p1-danh-sach', label: 'Danh sách bài học (4 bài)', icon: '📋' },
+        ],
+      },
+
       // ── Phần 2: Luyện phát âm ──
       {
         id: 'nnn-phan2-phat-am',
         label: 'Phần 2: Luyện phát âm',
         icon: '🗣️',
         children: [
-          { id: 'nnn-p2-danh-sach', label: 'Danh sách bài học', icon: '📋' },
+          { id: 'nnn-p2-roadmap', label: 'Lộ trình Game Duolingo', icon: '🎮' },
+          { id: 'nnn-p2-danh-sach', label: 'Danh sách bài học (4 bài)', icon: '📋' },
           {
             id: 'nnn-phan2-bai4',
             label: 'Bài 4: Bài tập tổng hợp (A1)',
@@ -491,7 +506,8 @@ export const sidebarZones: SidebarZone[] = [
         label: 'Phần 3: Bài theo chủ đề',
         icon: '🎯',
         children: [
-          { id: 'nnn-p3-danh-sach', label: 'Danh sách chủ đề', icon: '📑' },
+          { id: 'nnn-p3-roadmap', label: 'Lộ trình Game Duolingo', icon: '🎮' },
+          { id: 'nnn-p3-danh-sach', label: 'Danh sách chủ đề (4 CĐ)', icon: '📑' },
           {
             id: 'nnn-phan3-bai5',
             label: 'Bài 5: Bài tập tổng hợp (A2)',

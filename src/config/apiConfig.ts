@@ -20,6 +20,15 @@ export const API_ENDPOINTS = {
   GET_AM_THANH_BAI_DOC: `${BASE_URL}/api/am-thanh-bai-doc`,
   GET_TU_KHO: `${BASE_URL}/api/tu-kho`,
   GET_CAU_HOI_BAI_DOC: `${BASE_URL}/api/cau-hoi-bai-doc`,
+
+  // ── Người nước ngoài (bai_hoc_nn, phan_bai_nn, bai_tap_ky_nang, tu_vung, cau_hoi_nn) ──
+  BAI_HOC_NN: `${BASE_URL}/api/bai-hoc-nn`,
+  PHAN_BAI_NN: `${BASE_URL}/api/phan-bai-nn`,
+  BAI_TAP_KY_NANG: `${BASE_URL}/api/bai-tap-ky-nang`,
+  TU_VUNG_NN: `${BASE_URL}/api/tu-vung`,
+  CAU_HOI_NN: `${BASE_URL}/api/cau-hoi-nn`,
+  KY_NANG_NN: `${BASE_URL}/api/ky-nang-nn`,
+  KET_QUA_CHINH_TA: `${BASE_URL}/api/ket-qua-chinh-ta`,
 } as const;
 
 export type ApiEndpointKey = keyof typeof API_ENDPOINTS;

@@ -455,3 +455,831 @@ input:checked + .nnn-slider:before {
   margin-top: 10px;
 }
 
+/* =====================================================================
+   DUOLINGO-STYLE ROADMAP & 6 SKILLS UI (NGƯỜI NƯỚC NGOÀI)
+   ===================================================================== */
+
+/* ── Section Selector (Phần 1, Phần 2, Phần 3) ── */
+.nnn-part-selector {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.nnn-part-card {
+  background: var(--bg-card);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  overflow: hidden;
+}
+
+.nnn-part-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--primary);
+  box-shadow: var(--shadow-md);
+}
+
+.nnn-part-card.is-active {
+  border-color: var(--primary);
+  background: linear-gradient(135deg, rgba(94, 184, 212, 0.12), rgba(168, 216, 234, 0.15));
+  box-shadow: 0 4px 15px rgba(94, 184, 212, 0.25);
+}
+
+.nnn-part-card.is-active::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--primary), var(--accent));
+}
+
+.nnn-part-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  background: var(--primary-pale);
+  flex-shrink: 0;
+}
+
+.nnn-part-title-vn {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: 3px;
+}
+
+.nnn-part-title-en {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* ── Mode Toggle Bar (Lộ trình Duolingo vs Bảng dữ liệu) ── */
+.nnn-view-switch-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--bg-card);
+  padding: 12px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+
+.nnn-view-switch-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.nnn-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 20px;
+  border: 1.5px solid var(--border);
+  background: white;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: var(--text-secondary);
+}
+
+.nnn-switch-btn.is-active {
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  color: white;
+  border-color: transparent;
+  box-shadow: 0 3px 8px rgba(94, 184, 212, 0.3);
+}
+
+/* ── DUOLINGO ROADMAP CONTAINER ── */
+.duo-roadmap-wrapper {
+  background: linear-gradient(180deg, #f0fdf4 0%, #f8fafc 50%, #eff6ff 100%);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 40px 20px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  min-height: 720px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.duo-roadmap-banner {
+  text-align: center;
+  margin-bottom: 36px;
+  z-index: 2;
+}
+
+.duo-banner-title {
+  font-size: 20px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--text-primary);
+  letter-spacing: 0.5px;
+}
+
+.duo-banner-sub {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-style: italic;
+  margin-top: 4px;
+}
+
+/* ── Road / Path Track ── */
+.duo-path-track {
+  width: 100%;
+  max-width: 600px;
+  display: flex;
+  flex-direction: column-reverse; /* Bottom-up: Bài 1 ở dưới cùng */
+  gap: 40px;
+  position: relative;
+  z-index: 2;
+  margin-top: 20px;
+}
+
+.duo-node-row {
+  display: flex;
+  align-items: center;
+  position: relative;
+  width: 100%;
+}
+
+.duo-node-row.pos-center { justify-content: center; }
+.duo-node-row.pos-left   { justify-content: flex-start; padding-left: 12%; }
+.duo-node-row.pos-right  { justify-content: flex-end; padding-right: 12%; }
+
+/* ── Duolingo 3D Button Node ── */
+.duo-stepping-stone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  text-decoration: none;
+  background: transparent;
+  border: none;
+  padding: 0;
+  position: relative;
+}
+
+.duo-stepping-stone:hover {
+  transform: translateY(-4px) scale(1.04);
+}
+
+.duo-stone-circle {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  position: relative;
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.15), 0 15px 20px rgba(0, 0, 0, 0.1);
+  border: 4px solid white;
+  transition: all 0.2s ease;
+}
+
+/* 3D push effect on active click */
+.duo-stepping-stone:active .duo-stone-circle {
+  transform: translateY(4px);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.15), 0 8px 10px rgba(0, 0, 0, 0.1);
+}
+
+.duo-stone-active {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: white;
+  box-shadow: 0 8px 0 #047857, 0 15px 25px rgba(16, 185, 129, 0.4);
+}
+
+.duo-stone-gold {
+  background: linear-gradient(135deg, #fbbf24, #d97706);
+  color: white;
+  box-shadow: 0 8px 0 #b45309, 0 15px 25px rgba(245, 158, 11, 0.4);
+}
+
+.duo-stone-purple {
+  background: linear-gradient(135deg, #a855f7, #7c3aed);
+  color: white;
+  box-shadow: 0 8px 0 #6d28d9, 0 15px 25px rgba(168, 85, 247, 0.4);
+}
+
+.duo-stone-blue {
+  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  color: white;
+  box-shadow: 0 8px 0 #0369a1, 0 15px 25px rgba(56, 189, 248, 0.4);
+}
+
+.duo-stone-inactive {
+  background: #cbd5e1;
+  color: #64748b;
+  box-shadow: 0 8px 0 #94a3b8;
+}
+
+/* Badge số thứ tự trên node */
+.duo-stone-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  background: white;
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 800;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  border: 1.5px solid var(--border);
+}
+
+/* ── Duolingo Lesson Card & Tooltip ── */
+.duo-node-info-box {
+  background: white;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px 16px;
+  margin-top: 10px;
+  text-align: center;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.06);
+  max-width: 280px;
+}
+
+.duo-title-vn {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.duo-title-en {
+  font-size: 13px;
+  color: #64748b;
+  font-style: italic;
+  margin-top: 2px;
+}
+
+.duo-node-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 11.5px;
+}
+
+/* Đỉnh lộ trình: Cúp vàng bài tập tổng hợp */
+.duo-top-finish {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px;
+  background: linear-gradient(135deg, rgba(254, 240, 138, 0.5), rgba(253, 224, 71, 0.2));
+  border: 2px dashed #eab308;
+  border-radius: var(--radius-xl);
+  margin-bottom: 20px;
+  text-align: center;
+  width: 100%;
+  max-width: 450px;
+}
+
+.duo-top-trophy {
+  font-size: 50px;
+  animation: bounce 2s infinite;
+}
+
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+/* ── MODAL 6 KỸ NĂNG CỦA MỖI BÀI HỌC ── */
+.nnn-skill-modal-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.nnn-skill-tabs-nav {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  border-bottom: 2px solid var(--border);
+  padding-bottom: 8px;
+}
+
+.nnn-skill-tab-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border);
+  background: var(--bg-card);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.nnn-skill-tab-item:hover {
+  border-color: var(--primary);
+  background: var(--primary-pale);
+}
+
+.nnn-skill-tab-item.is-selected {
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  color: white;
+  border-color: transparent;
+  box-shadow: 0 4px 10px rgba(94, 184, 212, 0.3);
+}
+
+.nnn-skill-body-card {
+  background: white;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.nnn-skill-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.nnn-skill-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nnn-subskill-badge {
+  font-size: 11.5px;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: rgba(94, 184, 212, 0.15);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.nnn-skill-item-row {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  transition: background 0.2s;
+}
+
+.nnn-skill-item-row:hover {
+  background: rgba(94, 184, 212, 0.05);
+}
+
+.nnn-audio-btn-sm {
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  color: white;
+  border: none;
+  border-radius: 20px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: transform 0.2s;
+}
+
+.nnn-audio-btn-sm:hover {
+  transform: scale(1.05);
+}
+
+/* =====================================================================
+   MOUNTAIN CLIMBING TRAIL WITH ROPE (LỘ TRÌNH LEO NÚI VỚI DÂY THỪNG)
+   Uốn lượn dạng ngang: Trái -> Phải -> Vòng lên Trái -> Phải -> Đỉnh
+   ===================================================================== */
+
+.mountain-trail-container {
+  background: linear-gradient(180deg, #e0f2fe 0%, #f0fdf4 35%, #fefce8 75%, #f1f5f9 100%);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 36px 20px 48px 20px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Header Banner */
+.mountain-header-banner {
+  text-align: center;
+  margin-bottom: 28px;
+  z-index: 5;
+}
+
+.mountain-badge-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(6, 182, 212, 0.15));
+  color: #065f46;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  padding: 6px 18px;
+  border-radius: 20px;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+
+.mountain-main-title {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.mountain-sub-title {
+  font-size: 13.5px;
+  color: var(--text-muted);
+  font-style: italic;
+  margin-top: 4px;
+}
+
+/* Khu vực sườn núi chứa dây và trạm */
+.mountain-slope-area {
+  width: 100%;
+  max-width: 840px;
+  position: relative;
+  min-height: 1050px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* SVG Dây leo núi trải rộng toàn khung sườn núi */
+.mountain-rope-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* 1. Đỉnh núi (Top Summit) */
+.mountain-summit-box {
+  background: linear-gradient(135deg, #fef9c3, #fde68a);
+  border: 2.5px solid #f59e0b;
+  border-radius: var(--radius-xl);
+  padding: 24px 32px;
+  text-align: center;
+  z-index: 4;
+  box-shadow: 0 10px 25px rgba(245, 158, 11, 0.25);
+  margin-top: 10px;
+  margin-bottom: 30px;
+  max-width: 500px;
+  width: 90%;
+  position: relative;
+}
+
+.mountain-trophy-badge {
+  font-size: 52px;
+  line-height: 1;
+  margin-bottom: 6px;
+  animation: floatTrophy 2.5s ease-in-out infinite;
+}
+
+@keyframes floatTrophy {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px) scale(1.05); }
+}
+
+.mountain-summit-flag {
+  font-size: 12px;
+  font-weight: 800;
+  color: #b45309;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+}
+
+.mountain-summit-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: #78350f;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.mountain-summit-subtitle {
+  font-size: 13px;
+  color: #92400e;
+  font-style: italic;
+  margin-bottom: 12px;
+}
+
+.mountain-summit-btn {
+  border-radius: 24px;
+  padding: 9px 24px;
+  font-weight: 700;
+  font-size: 13.5px;
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  border: none;
+  color: white;
+  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.4);
+}
+
+.mountain-summit-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(217, 119, 6, 0.5);
+}
+
+/* 2. Danh sách các trạm uốn lượn */
+.mountain-stations-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 46px;
+  position: relative;
+  z-index: 3;
+}
+
+/* Các hàng uốn lượn: Trái -> Phải */
+.mountain-row {
+  display: flex;
+  width: 100%;
+}
+
+.mountain-row.align-left {
+  justify-content: flex-start;
+  padding-left: 20px;
+}
+
+.mountain-row.align-right {
+  justify-content: flex-end;
+  padding-right: 20px;
+}
+
+/* Thẻ trạm leo núi */
+.mountain-station-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(8px);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+  max-width: 480px;
+  width: 100%;
+  transition: all 0.25s ease;
+}
+
+.mountain-station-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--primary);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.12);
+}
+
+.mountain-station-card.flex-row-reverse {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+/* Khối nút tròn neo dây (Carabiner stone) */
+.mountain-anchor-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.mountain-stone-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.mountain-stone-btn:hover {
+  transform: scale(1.1);
+}
+
+.mountain-stone-circle {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 4px solid white;
+  position: relative;
+  transition: all 0.2s;
+  color: white;
+}
+
+/* Màu trạm */
+.mountain-stone-green {
+  background: linear-gradient(135deg, #10b981, #059669);
+  box-shadow: 0 8px 0 #047857, 0 14px 20px rgba(16, 185, 129, 0.35);
+}
+
+.mountain-stone-cyan {
+  background: linear-gradient(135deg, #06b6d4, #0891b2);
+  box-shadow: 0 8px 0 #0e7490, 0 14px 20px rgba(6, 182, 212, 0.35);
+}
+
+.mountain-stone-purple {
+  background: linear-gradient(135deg, #8b5cf6, #7c3aed);
+  box-shadow: 0 8px 0 #6d28d9, 0 14px 20px rgba(139, 92, 246, 0.35);
+}
+
+.mountain-stone-amber {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  box-shadow: 0 8px 0 #b45309, 0 14px 20px rgba(245, 158, 11, 0.35);
+}
+
+.mountain-stone-icon {
+  font-size: 28px;
+}
+
+.mountain-station-number {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: white;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  border: 1.5px solid var(--border);
+}
+
+.mountain-altitude-chip {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--primary-pale);
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+/* Panel nội dung */
+.mountain-info-panel {
+  flex: 1;
+}
+
+.mountain-panel-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.mountain-station-card.flex-row-reverse .mountain-panel-top {
+  justify-content: flex-end;
+}
+
+.mountain-flag-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #dc2626;
+  background: #fef2f2;
+  padding: 1px 7px;
+  border-radius: 6px;
+  border: 1px solid #fecaca;
+}
+
+.mountain-skills-count {
+  font-size: 11px;
+  color: #059669;
+  font-weight: 700;
+  background: #ecfdf5;
+  padding: 1px 7px;
+  border-radius: 6px;
+}
+
+/* Tên tiếng Việt: Font 20px in hoa */
+.mountain-title-vn {
+  font-size: 20px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+/* Tên tiếng Anh: Font 13px in nghiêng */
+.mountain-title-en {
+  font-size: 13px;
+  font-style: italic;
+  color: #64748b;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+
+.mountain-desc-text {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 6px;
+  line-height: 1.4;
+}
+
+.mountain-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.mountain-station-card.flex-row-reverse .mountain-actions-row {
+  justify-content: flex-end;
+}
+
+/* Base Camp chân núi */
+.mountain-base-camp-tag {
+  margin-top: 28px;
+  background: #f1f5f9;
+  border: 1.5px dashed #94a3b8;
+  border-radius: 20px;
+  padding: 8px 20px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #475569;
+  letter-spacing: 0.5px;
+  z-index: 3;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .mountain-row.align-left,
+  .mountain-row.align-right {
+    justify-content: center;
+    padding: 0;
+  }
+  .mountain-station-card.flex-row-reverse {
+    flex-direction: row;
+    text-align: left;
+  }
+  .mountain-station-card.flex-row-reverse .mountain-panel-top,
+  .mountain-station-card.flex-row-reverse .mountain-actions-row {
+    justify-content: flex-start;
+  }
+  .mountain-title-vn {
+    font-size: 17px;
+  }
+  .mountain-rope-svg {
+    display: none;
+  }
+}
+
+
+
