@@ -987,13 +987,17 @@ app.delete('/api/bai-hoc-nn/:id', (req, res) => {
 // 2. PHAN_BAI_NN (Các phần nội dung nhỏ bên trong bài học)
 app.get('/api/phan-bai-nn', (req, res) => {
   const { bai_hoc_id } = req.query;
-  let sql = 'SELECT * FROM phan_bai_nn';
+  let sql = `
+    SELECT p.*, b.ten_bai_vn, b.ten_bai_en, b.ma_bai, b.cap_do, b.loai_phan
+    FROM phan_bai_nn p
+    LEFT JOIN bai_hoc_nn b ON p.bai_hoc_id = b.id
+  `;
   const params = [];
   if (bai_hoc_id) {
-    sql += ' WHERE bai_hoc_id = ?';
+    sql += ' WHERE p.bai_hoc_id = ?';
     params.push(bai_hoc_id);
   }
-  sql += ' ORDER BY so_phan ASC, id ASC';
+  sql += ' ORDER BY p.bai_hoc_id ASC, p.so_phan ASC, p.id ASC';
 
   db.query(sql, params, (err, results) => {
     if (err) return res.status(500).json({ error: err.message });
@@ -1228,7 +1232,13 @@ app.get('/api/cau-hoi-nn', (req, res) => {
 
   db.query(sql, params, (err, results) => {
     if (err) return res.status(500).json({ error: err.message });
-    res.json(results);
+    const formatted = results.map(r => {
+      if (typeof r.du_lieu_phuong_an === 'string') {
+        try { r.du_lieu_phuong_an = JSON.parse(r.du_lieu_phuong_an); } catch (e) {}
+      }
+      return r;
+    });
+    res.json(formatted);
   });
 });
 

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import Sidebar from "../components/Sidebar";
@@ -32,11 +32,25 @@ import Phan3Bai5   from "./nguoi_nuoc_ngoai/phan3bai5";
 import DanhSachBaiHocP2 from "./nguoi_nuoc_ngoai/danh-sach-bai-hoc-p2";
 import DanhSachChuDeP3  from "./nguoi_nuoc_ngoai/danh-sach-chu-de-p3";
 import QuanLyChuongTrinhNN from "./nguoi_nuoc_ngoai/chuong_trinh_nn/QuanLyChuongTrinhNN";
+import PhanBaiNN from "./nguoi_nuoc_ngoai/phan-bai-nn";
 
 export default function TrangChu() {
   const navigate = useNavigate();
+  const { pageId } = useParams<{ pageId?: string }>();
+  const [searchParams] = useSearchParams();
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [activeItem, setActiveItem] = useState("dashboard");
+
+  // Đồng bộ tab từ địa chỉ URL (vd: /nnn-p3-danh-sach hoặc ?tab=nnn-p3-danh-sach)
+  const activeItem = pageId || searchParams.get("tab") || searchParams.get("page") || "dashboard";
+
+  // Hàm chuyển tab và gắn địa chỉ lên thanh URL của trình duyệt
+  const handleSelectTab = (itemId: string) => {
+    if (itemId === "dashboard") {
+      navigate("/");
+    } else {
+      navigate(`/${itemId}`);
+    }
+  };
 
   // Khởi tạo user là null để Header không bị crash
   const [user, setUser] = useState<any>(null);
@@ -73,7 +87,7 @@ export default function TrangChu() {
   const handleLogout = () => {
     localStorage.removeItem("admin_user");
     setUser(null);
-    navigate("/login", { replace: true });
+    navigate("/dang-nhap", { replace: true });
   };
 
   // ===== Render main content =====
@@ -199,30 +213,34 @@ export default function TrangChu() {
 
       // Trung tâm Lộ trình học 3 Phần (Game Duolingo)
       case "nnn-chuong-trinh":
-        return <QuanLyChuongTrinhNN initialPart="chu_de" onNavigateQuiz={(route) => setActiveItem(route)} />;
+        return <QuanLyChuongTrinhNN initialPart="chu_de" onNavigateQuiz={(route) => handleSelectTab(route)} />;
 
       // Phần 1: Ngữ âm và chữ viết
       case "nnn-phan1-ngu-am":
       case "nnn-p1-roadmap":
       case "nnn-p1-danh-sach":
-        return <QuanLyChuongTrinhNN initialPart="ngu_am" onNavigateQuiz={(route) => setActiveItem(route)} />;
+        return <QuanLyChuongTrinhNN initialPart="ngu_am" onNavigateQuiz={(route) => handleSelectTab(route)} />;
 
       // Phần 2: Luyện phát âm
       case "nnn-phan2-phat-am":
       case "nnn-p2-roadmap":
-        return <QuanLyChuongTrinhNN initialPart="phat_am" onNavigateQuiz={(route) => setActiveItem(route)} />;
+        return <QuanLyChuongTrinhNN initialPart="phat_am" onNavigateQuiz={(route) => handleSelectTab(route)} />;
       case "nnn-p2-danh-sach":
-        return <DanhSachBaiHocP2 onSelectLesson={(id) => setActiveItem(id)} />;
+        return <DanhSachBaiHocP2 onSelectLesson={(id) => handleSelectTab(id)} />;
 
       // Phần 3: Bài học theo chủ đề
       case "nnn-phan3-chu-de":
       case "nnn-p3-roadmap":
-        return <QuanLyChuongTrinhNN initialPart="chu_de" onNavigateQuiz={(route) => setActiveItem(route)} />;
+        return <QuanLyChuongTrinhNN initialPart="chu_de" onNavigateQuiz={(route) => handleSelectTab(route)} />;
       case "nnn-p3-danh-sach":
-        return <DanhSachChuDeP3 onSelectTopic={(id) => setActiveItem(id)} />;
+        return <DanhSachChuDeP3 onSelectTopic={(id) => handleSelectTab(id)} />;
 
       case "nnn-tu-vung":
         return <TuVungNNN />;
+
+      case "nnn-phan-bai":
+      case "phan-bai-nn":
+        return <PhanBaiNN />;
 
       case "nnn-ngu-phap":
         return <NguPhapNNN />;
@@ -485,7 +503,7 @@ export default function TrangChu() {
         <Sidebar
           isOpen={sidebarOpen}
           activeItem={activeItem}
-          onSelect={setActiveItem}
+          onSelect={handleSelectTab}
         />
         <main className="main-content">{renderContent()}</main>
       </div>

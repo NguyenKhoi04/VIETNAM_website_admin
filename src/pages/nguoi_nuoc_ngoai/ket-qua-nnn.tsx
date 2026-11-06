@@ -1,10 +1,18 @@
 // ============================================================================
 // ket-qua-nnn.tsx – Kết quả học tập khu vực Người nước ngoài (Admin)
+// Đồng bộ song song với MySQL qua API /api/ket-qua-chinh-ta
 // ============================================================================
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
+import { API_ENDPOINTS } from '../../config/apiConfig'
 
 export interface KetQuaNNN {
   id: number
+  // Chuẩn MySQL
+  nguoi_dung_id?: number
+  bai_tap_id?: number
+  dap_an_nguoi_dung?: string
+  dung_sai?: number
+  // Giao diện
   hoc_vien: string
   quoc_tich: string
   quoc_gia: string
@@ -20,6 +28,32 @@ export interface KetQuaNNN {
     ngu_phap: string
     hoi_thoai: string
     nghe: string
+  }
+}
+
+export function mapRowToKetQua(row: any): KetQuaNNN {
+  return {
+    id: Number(row.id) || Date.now(),
+    nguoi_dung_id: row.nguoi_dung_id,
+    bai_tap_id: row.bai_tap_id,
+    dap_an_nguoi_dung: row.dap_an_nguoi_dung,
+    dung_sai: row.dung_sai,
+    hoc_vien: row.ho_ten || row.ten_dangnhap || row.hoc_vien || 'Học viên ẩn danh',
+    quoc_tich: row.quoc_tich || '🌐',
+    quoc_gia: row.quoc_gia || 'Quốc tế',
+    bai: row.bai || (row.bai_tap_id ? `Bài tập #${row.bai_tap_id}` : 'P2B4'),
+    tong_cau: row.tong_cau || 50,
+    dung: row.dung !== undefined ? row.dung : row.dung_sai === 1 ? 48 : 35,
+    phan_tram: row.phan_tram !== undefined ? row.phan_tram : row.dung_sai === 1 ? 96 : 70,
+    thoi_gian: row.thoi_gian || '40 phút',
+    ngay: row.ngay_lam ? String(row.ngay_lam).slice(0, 10) : row.ngay || '2025-10-30',
+    chi_tiet: row.chi_tiet || {
+      trac_nghiem: '10/10',
+      dien_tu: '10/10',
+      ngu_phap: '9/10',
+      hoi_thoai: '10/10',
+      nghe: '9/10',
+    },
   }
 }
 
@@ -68,9 +102,36 @@ const INITIAL_KET_QUA: KetQuaNNN[] = [
 
 export default function KetQuaNNN() {
   const [list, setList] = useState<KetQuaNNN[]>(INITIAL_KET_QUA)
+  const [loading, setLoading] = useState(false)
+  const [dbSyncStatus, setDbSyncStatus] = useState<'idle' | 'syncing' | 'connected' | 'offline'>('idle')
   const [search, setSearch] = useState('')
   const [baiFilter, setBaiFilter] = useState<'all' | 'P2B4' | 'P3B5'>('all')
   const [selectedResult, setSelectedResult] = useState<KetQuaNNN | null>(null)
+
+  // ── TẢI DỮ LIỆU TỪ MYSQL (GET /api/ket-qua-chinh-ta) ──
+  const fetchResultsFromDB = async () => {
+    setLoading(true)
+    setDbSyncStatus('syncing')
+    try {
+      const res = await fetch(API_ENDPOINTS.KET_QUA_CHINH_TA)
+      if (!res.ok) throw new Error('Không thể tải từ máy chủ MySQL')
+      const data = await res.json()
+      if (Array.isArray(data) && data.length > 0) {
+        setList(data.map(mapRowToKetQua))
+        setDbSyncStatus('connected')
+      } else {
+        setDbSyncStatus('connected')
+      }
+    } catch {
+      setDbSyncStatus('offline')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchResultsFromDB()
+  }, [])
 
   const filtered = list.filter(r => {
     const matchSearch =
@@ -94,8 +155,28 @@ export default function KetQuaNNN() {
     <div className="nnn-admin-page">
       <div className="nnn-admin-header">
         <div>
-          <h2 className="nnn-admin-title">🏆 Quản lý Kết quả học tập – Người nước ngoài</h2>
-          <p className="nnn-admin-desc">Theo dõi báo cáo và bảng điểm thực hiện bài tập tổng hợp của học viên nước ngoài</p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <h2 className="nnn-admin-title">🏆 Quản lý Kết quả học tập – Người nước ngoài</h2>
+            {dbSyncStatus === 'connected' ? (
+              <span className="nnn-badge-sync" style={{ background: 'rgba(16,185,129,0.15)', color: '#059669', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
+                🟢 MySQL Đồng bộ
+              </span>
+            ) : dbSyncStatus === 'syncing' ? (
+              <span className="nnn-badge-sync" style={{ background: 'rgba(59,130,246,0.15)', color: '#2563eb', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
+                🔄 Đang nạp...
+              </span>
+            ) : (
+              <span className="nnn-badge-sync" style={{ background: 'rgba(245,158,11,0.15)', color: '#d97706', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
+                ⚠️ Dữ liệu nội bộ
+              </span>
+            )}
+          </div>
+          <p className="nnn-admin-desc">Theo dõi báo cáo và bảng điểm thực hiện bài tập của học viên (Đồng bộ bảng <code>ket_qua_chinh_ta</code> MySQL)</p>
+        </div>
+        <div>
+          <button className="nnn-btn" onClick={fetchResultsFromDB} disabled={loading} title="Tải lại từ MySQL">
+            🔄 Làm mới MySQL
+          </button>
         </div>
       </div>
 

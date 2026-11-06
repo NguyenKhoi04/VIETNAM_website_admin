@@ -1,10 +1,22 @@
 // ============================================================================
 // tu-vung-nnn.tsx – Quản lý từ vựng khu vực Người nước ngoài
+// Đồng bộ song song với MySQL qua API /api/tu-vung (bảng tu_vung)
 // ============================================================================
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
+import { API_ENDPOINTS } from '../../config/apiConfig'
 
 export interface TuVungNNN {
   id: number
+  // Các trường chuẩn MySQL (bảng tu_vung)
+  bai_hoc_id?: number
+  tu_tv?: string
+  loai_tu?: 'N' | 'V' | 'ADJ' | 'ADV'
+  nghia_en?: string
+  am_thanh?: string
+  hinh_anh?: string
+  thu_tu?: number
+
+  // Các trường song song giao diện
   tu: string
   phien_am: string
   nghia: string
@@ -13,6 +25,29 @@ export interface TuVungNNN {
   vi_du: string
   bai: string
   trang_thai: 'active' | 'inactive'
+}
+
+export function mapRowToTuVung(row: any): TuVungNNN {
+  return {
+    id: Number(row.id) || Date.now(),
+    bai_hoc_id: Number(row.bai_hoc_id) || 1,
+    tu_tv: row.tu_tv || row.tu || '',
+    loai_tu: row.loai_tu || 'N',
+    nghia_en: row.nghia_en || row.nghia || '',
+    am_thanh: row.am_thanh || '',
+    hinh_anh: row.hinh_anh || '',
+    thu_tu: Number(row.thu_tu) || 1,
+
+    // Giao diện
+    tu: row.tu_tv || row.tu || '',
+    phien_am: row.phien_am || '',
+    nghia: row.nghia_en || row.nghia || '',
+    cap_do: row.cap_do || 'A1',
+    chu_de: row.chu_de || (row.loai_tu === 'V' ? 'Hành động' : row.loai_tu === 'ADJ' ? 'Tính từ' : 'Từ vựng'),
+    vi_du: row.vi_du || '',
+    bai: row.bai || (row.bai_hoc_id ? `Bài ${row.bai_hoc_id}` : 'P2B4'),
+    trang_thai: row.trang_thai === 0 || row.trang_thai === 'inactive' ? 'inactive' : 'active',
+  }
 }
 
 const INITIAL_TU_VUNG: TuVungNNN[] = [
@@ -30,6 +65,8 @@ const INITIAL_TU_VUNG: TuVungNNN[] = [
 
 export default function TuVungNNN() {
   const [list, setList] = useState<TuVungNNN[]>(INITIAL_TU_VUNG)
+  const [loading, setLoading] = useState(false)
+  const [dbSyncStatus, setDbSyncStatus] = useState<'idle' | 'syncing' | 'connected' | 'offline'>('idle')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<'all' | 'A1' | 'A2'>('all')
 
@@ -49,6 +86,56 @@ export default function TuVungNNN() {
     bai: 'P2B4',
     trang_thai: 'active',
   })
+
+  // ── 1. TẢI DỮ LIỆU TỪ MYSQL (GET /api/tu-vung) ──
+  const fetchVocabFromDB = async () => {
+    setLoading(true)
+    setDbSyncStatus('syncing')
+    try {
+      const res = await fetch(API_ENDPOINTS.TU_VUNG_NN)
+      if (!res.ok) throw new Error('Không thể tải từ máy chủ MySQL')
+      const data = await res.json()
+      if (Array.isArray(data) && data.length > 0) {
+        setList(data.map(mapRowToTuVung))
+        setDbSyncStatus('connected')
+      } else {
+        setDbSyncStatus('connected')
+      }
+    } catch {
+      setDbSyncStatus('offline')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchVocabFromDB()
+  }, [])
+
+  // ── ĐỒNG BỘ GỐC LÊN MYSQL ──
+  const handleSyncSeedToDB = async () => {
+    setDbSyncStatus('syncing')
+    try {
+      for (const item of INITIAL_TU_VUNG) {
+        await fetch(API_ENDPOINTS.TU_VUNG_NN, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bai_hoc_id: item.bai === 'P3B5' ? 2 : 1,
+            tu_tv: item.tu,
+            loai_tu: item.chu_de === 'Hành động' ? 'V' : item.chu_de === 'Tính từ' ? 'ADJ' : 'N',
+            nghia_en: item.nghia,
+            vi_du: item.vi_du,
+            thu_tu: item.id,
+          }),
+        })
+      }
+      await fetchVocabFromDB()
+      alert('Đồng bộ danh sách từ vựng lên MySQL thành công!')
+    } catch {
+      alert('Lỗi đồng bộ dữ liệu lên MySQL. Vui lòng kiểm tra backend server!')
+    }
+  }
 
   const filtered = list.filter(t => {
     const matchSearch =
@@ -74,17 +161,41 @@ export default function TuVungNNN() {
     setShowAddModal(true)
   }
 
-  const handleSaveAdd = () => {
+  const handleSaveAdd = async () => {
     if (!formData.tu.trim() || !formData.nghia.trim()) {
       alert('Vui lòng nhập từ vựng và nghĩa!')
       return
     }
-    const newItem: TuVungNNN = {
-      ...formData,
-      id: Date.now(),
+
+    try {
+      const res = await fetch(API_ENDPOINTS.TU_VUNG_NN, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bai_hoc_id: formData.bai === 'P3B5' ? 2 : 1,
+          tu_tv: formData.tu,
+          loai_tu: formData.chu_de === 'Hành động' ? 'V' : formData.chu_de === 'Tính từ' ? 'ADJ' : 'N',
+          nghia_en: formData.nghia,
+          vi_du: formData.vi_du,
+          thu_tu: list.length + 1,
+        }),
+      })
+      const result = await res.json()
+      const newId = result.id || Date.now()
+
+      const newItem: TuVungNNN = {
+        ...formData,
+        id: newId,
+        tu_tv: formData.tu,
+        nghia_en: formData.nghia,
+      }
+      setList(prev => [newItem, ...prev])
+      setShowAddModal(false)
+    } catch {
+      const newItem: TuVungNNN = { ...formData, id: Date.now() }
+      setList(prev => [newItem, ...prev])
+      setShowAddModal(false)
     }
-    setList(prev => [newItem, ...prev])
-    setShowAddModal(false)
   }
 
   // Sửa
@@ -102,18 +213,42 @@ export default function TuVungNNN() {
     })
   }
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (!editingItem) return
+
+    try {
+      await fetch(`${API_ENDPOINTS.TU_VUNG_NN}/${editingItem.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tu_tv: formData.tu,
+          nghia_en: formData.nghia,
+          loai_tu: formData.chu_de === 'Hành động' ? 'V' : formData.chu_de === 'Tính từ' ? 'ADJ' : 'N',
+          vi_du: formData.vi_du,
+        }),
+      })
+    } catch (err) {
+      console.warn('Lỗi cập nhật MySQL:', err)
+    }
+
     setList(prev =>
       prev.map(item =>
-        item.id === editingItem.id ? { ...item, ...formData } : item
+        item.id === editingItem.id ? { ...item, ...formData, tu_tv: formData.tu, nghia_en: formData.nghia } : item
       )
     )
     setEditingItem(null)
   }
 
   // Xóa
-  const handleDelete = (id: number) => {
+  const handleDelete = async (id: number) => {
+    try {
+      await fetch(`${API_ENDPOINTS.TU_VUNG_NN}/${id}`, {
+        method: 'DELETE',
+      })
+    } catch (err) {
+      console.warn('Lỗi xóa MySQL:', err)
+    }
+
     setList(prev => prev.filter(item => item.id !== id))
     setDeletingId(null)
   }
@@ -133,12 +268,35 @@ export default function TuVungNNN() {
     <div className="nnn-admin-page">
       <div className="nnn-admin-header">
         <div>
-          <h2 className="nnn-admin-title">🔤 Quản lý Từ vựng – Người nước ngoài</h2>
-          <p className="nnn-admin-desc">Quản lý kho từ vựng học tiếng Việt dành cho người nước ngoài (A1, A2)</p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <h2 className="nnn-admin-title">🔤 Quản lý Từ vựng – Người nước ngoài</h2>
+            {dbSyncStatus === 'connected' ? (
+              <span className="nnn-badge-sync" style={{ background: 'rgba(16,185,129,0.15)', color: '#059669', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
+                🟢 MySQL Đồng bộ
+              </span>
+            ) : dbSyncStatus === 'syncing' ? (
+              <span className="nnn-badge-sync" style={{ background: 'rgba(59,130,246,0.15)', color: '#2563eb', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
+                🔄 Đang nạp...
+              </span>
+            ) : (
+              <span className="nnn-badge-sync" style={{ background: 'rgba(245,158,11,0.15)', color: '#d97706', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
+                ⚠️ Dữ liệu nội bộ
+              </span>
+            )}
+          </div>
+          <p className="nnn-admin-desc">Quản lý kho từ vựng học tiếng Việt dành cho người nước ngoài (Đồng bộ trực tiếp bảng <code>tu_vung</code> MySQL)</p>
         </div>
-        <button className="nnn-btn nnn-btn-primary" onClick={handleOpenAdd}>
-          ＋ Thêm từ vựng mới
-        </button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="nnn-btn" onClick={fetchVocabFromDB} title="Tải lại từ MySQL" disabled={loading}>
+            🔄 Làm mới
+          </button>
+          <button className="nnn-btn" onClick={handleSyncSeedToDB} title="Khởi tạo hoặc đồng bộ từ vựng lên MySQL">
+            ☁️ Đồng bộ MySQL
+          </button>
+          <button className="nnn-btn nnn-btn-primary" onClick={handleOpenAdd}>
+            ＋ Thêm từ vựng mới
+          </button>
+        </div>
       </div>
 
       {/* ── Thống kê nhanh ── */}

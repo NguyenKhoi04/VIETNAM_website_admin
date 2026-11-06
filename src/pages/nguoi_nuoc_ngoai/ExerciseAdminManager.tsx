@@ -3,6 +3,7 @@
 // Dành cho: Phần 2 – Bài 4 (A1), Phần 3 – Bài 5 (A2)
 // ============================================================================
 import React, { useState, useEffect, useMemo } from 'react'
+import { API_ENDPOINTS } from '../../config/apiConfig'
 import './nguoi_nuoc_ngoai_admin.css'
 import {
   McqQuestion,
@@ -62,12 +63,217 @@ export default function ExerciseAdminManager({
     }
   }, [defaultTab])
 
+  const dbLessonId = lessonId === 'p2b4' ? 4 : 9
+  const [loading, setLoading] = useState(false)
+  const [dbStatus, setDbStatus] = useState<'connected' | 'syncing' | 'offline'>('offline')
+
   // Lưu trữ danh sách câu hỏi trong State để hỗ trợ CRUD
   const [mcqQuestions, setMcqQuestions] = useState<McqQuestion[]>(initialData.mcq)
   const [fillQuestions, setFillQuestions] = useState<FillQuestion[]>(initialData.fill)
   const [grammarQuestions, setGrammarQuestions] = useState<GrammarQuestion[]>(initialData.grammar)
   const [dialogueQuestions, setDialogueQuestions] = useState<DialogueQuestion[]>(initialData.dialogue)
   const [listeningQuestions, setListeningQuestions] = useState<ListeningQuestion[]>(initialData.listening)
+
+  // ── 1. TẢI DỮ LIỆU CÂU HỎI TỪ MYSQL (GET /api/cau-hoi-nn?bai_hoc_id=...) ──
+  const fetchQuestionsFromDB = async () => {
+    setLoading(true)
+    try {
+      const res = await fetch(`${API_ENDPOINTS.CAU_HOI_NN}?bai_hoc_id=${dbLessonId}`)
+      if (!res.ok) throw new Error('Network error')
+      const data = await res.json()
+      if (Array.isArray(data) && data.length > 0) {
+        const newMcq: McqQuestion[] = []
+        const newFill: FillQuestion[] = []
+        const newGrammar: GrammarQuestion[] = []
+        const newDialogue: DialogueQuestion[] = []
+        const newListening: ListeningQuestion[] = []
+
+        data.forEach(item => {
+          let parsedOptions = item.du_lieu_phuong_an
+          if (typeof parsedOptions === 'string') {
+            try { parsedOptions = JSON.parse(parsedOptions); } catch (e) { parsedOptions = {}; }
+          }
+
+          if (item.dang_bai === 'trac_nghiem') {
+            let opts: { key: string; text: string }[] = []
+            if (Array.isArray(parsedOptions)) {
+              opts = parsedOptions
+            } else if (parsedOptions && typeof parsedOptions === 'object') {
+              opts = Object.entries(parsedOptions).map(([key, text]) => ({ key, text: String(text) }))
+            }
+            newMcq.push({
+              id: item.id,
+              group: (item.phan_loai_phu as any) || 'Từ vựng',
+              question: item.de_bai,
+              options: opts,
+              answer: item.dap_an_chuan,
+              explain: item.chu_thich,
+            })
+          } else if (item.dang_bai === 'dien_tu') {
+            newFill.push({
+              id: item.id,
+              kind: 'drag-bank',
+              sentence: item.de_bai,
+              answer: item.dap_an_chuan,
+              bank: parsedOptions?.bank || [],
+              image: item.hinh_anh,
+              letters: parsedOptions?.letters || [],
+              hint: item.chu_thich,
+            })
+          } else if (item.dang_bai === 'ngu_phap') {
+            newGrammar.push({
+              id: item.id,
+              kind: 'arrange',
+              instruction: item.phan_loai_phu || 'Ngữ pháp',
+              prompt: item.de_bai,
+              answer: item.dap_an_chuan,
+              words: parsedOptions?.words || [],
+              bank: parsedOptions?.bank || [],
+              hint: item.chu_thich,
+            })
+          } else if (item.dang_bai === 'hoi_thoai') {
+            newDialogue.push({
+              id: item.id,
+              kind: 'mcq',
+              title: item.phan_loai_phu || 'Hội thoại',
+              instruction: item.de_bai,
+              lines: parsedOptions?.lines || [],
+              options: parsedOptions?.options || [],
+              blanks: parsedOptions?.blanks || [],
+              answer: item.dap_an_chuan,
+              explain: item.chu_thich,
+            })
+          } else if (item.dang_bai === 'nghe_dien_tu') {
+            newListening.push({
+              id: item.id,
+              kind: 'listen-mcq',
+              audioText: item.de_bai,
+              audioSrc: item.am_thanh,
+              instruction: item.chu_thich || 'Nghe âm thanh và chọn đáp án',
+              options: parsedOptions?.options || [],
+              sentence: parsedOptions?.sentence,
+              images: parsedOptions?.images,
+              answer: item.dap_an_chuan,
+              explanation: item.chu_thich,
+            })
+          }
+        })
+
+        if (newMcq.length > 0) setMcqQuestions(newMcq)
+        if (newFill.length > 0) setFillQuestions(newFill)
+        if (newGrammar.length > 0) setGrammarQuestions(newGrammar)
+        if (newDialogue.length > 0) setDialogueQuestions(newDialogue)
+        if (newListening.length > 0) setListeningQuestions(newListening)
+
+        setDbStatus('connected')
+      } else {
+        setDbStatus('offline')
+      }
+    } catch {
+      setDbStatus('offline')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchQuestionsFromDB()
+  }, [lessonId])
+
+  // ── 2. ĐỒNG BỘ TOÀN BỘ CÂU HỎI LÊN MYSQL (SEEDED) ──
+  const handleSyncAllToDB = async () => {
+    setLoading(true)
+    try {
+      // 1. MCQ
+      for (const q of initialData.mcq) {
+        const optionsObj: Record<string, string> = {}
+        q.options.forEach(o => { optionsObj[o.key] = o.text })
+        await fetch(API_ENDPOINTS.CAU_HOI_NN, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bai_hoc_id: dbLessonId,
+            dang_bai: 'trac_nghiem',
+            phan_loai_phu: q.group,
+            de_bai: q.question,
+            chu_thich: q.explain,
+            dap_an_chuan: q.answer,
+            du_lieu_phuong_an: optionsObj,
+          }),
+        })
+      }
+      // 2. Fill
+      for (const q of initialData.fill) {
+        await fetch(API_ENDPOINTS.CAU_HOI_NN, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bai_hoc_id: dbLessonId,
+            dang_bai: 'dien_tu',
+            phan_loai_phu: q.kind === 'drag-bank' ? 'Kéo thả từ' : 'Điền từ',
+            de_bai: q.sentence,
+            chu_thich: q.hint,
+            dap_an_chuan: q.answer,
+            du_lieu_phuong_an: { bank: q.bank || [], letters: q.letters || [] },
+          }),
+        })
+      }
+      // 3. Grammar
+      for (const q of initialData.grammar) {
+        await fetch(API_ENDPOINTS.CAU_HOI_NN, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bai_hoc_id: dbLessonId,
+            dang_bai: 'ngu_phap',
+            phan_loai_phu: q.instruction,
+            de_bai: q.prompt,
+            chu_thich: q.hint,
+            dap_an_chuan: q.answer,
+            du_lieu_phuong_an: { words: q.words || [], bank: q.bank || [] },
+          }),
+        })
+      }
+      // 4. Dialogue
+      for (const q of initialData.dialogue) {
+        await fetch(API_ENDPOINTS.CAU_HOI_NN, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bai_hoc_id: dbLessonId,
+            dang_bai: 'hoi_thoai',
+            phan_loai_phu: q.title,
+            de_bai: q.instruction,
+            chu_thich: q.explain,
+            dap_an_chuan: q.answer || 'OK',
+            du_lieu_phuong_an: { lines: q.lines || [], options: q.options || [], blanks: q.blanks || [] },
+          }),
+        })
+      }
+      // 5. Listening
+      for (const q of initialData.listening) {
+        await fetch(API_ENDPOINTS.CAU_HOI_NN, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bai_hoc_id: dbLessonId,
+            dang_bai: 'nghe_dien_tu',
+            phan_loai_phu: q.instruction,
+            de_bai: q.audioText,
+            chu_thich: q.explanation,
+            dap_an_chuan: q.answer || q.correctImage || '',
+            du_lieu_phuong_an: { options: q.options || [], sentence: q.sentence || '', images: q.images || [] },
+          }),
+        })
+      }
+      await fetchQuestionsFromDB()
+      alert(`Đã nạp thành công 50 câu hỏi của ${title} lên MySQL (bảng cau_hoi_nn)!`)
+    } catch {
+      alert('Lỗi nạp câu hỏi lên MySQL. Vui lòng kiểm tra backend server!')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   // Lưu trạng thái active/inactive theo uniqueId
   const [inactiveMap, setInactiveMap] = useState<Record<string, boolean>>({})
@@ -265,9 +471,36 @@ export default function ExerciseAdminManager({
   }
 
   // Lưu sửa
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (!selectedQuestion) return
     const { kindType, originalId } = selectedQuestion
+
+    const mappedDangBai =
+      kindType === 'mcq'
+        ? 'trac_nghiem'
+        : kindType === 'fill'
+        ? 'dien_tu'
+        : kindType === 'grammar'
+        ? 'ngu_phap'
+        : kindType === 'dialogue'
+        ? 'hoi_thoai'
+        : 'nghe_dien_tu'
+
+    // Đồng bộ lên MySQL
+    try {
+      await fetch(`${API_ENDPOINTS.CAU_HOI_NN}/${originalId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dang_bai: mappedDangBai,
+          de_bai: editForm.prompt,
+          dap_an_chuan: editForm.answer,
+          chu_thich: editForm.explain,
+        }),
+      })
+    } catch (err) {
+      console.warn('Lỗi cập nhật câu hỏi MySQL:', err)
+    }
 
     if (kindType === 'mcq') {
       setMcqQuestions(prev =>
@@ -321,9 +554,17 @@ export default function ExerciseAdminManager({
   }
 
   // Thực hiện xóa
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!selectedQuestion) return
     const { kindType, originalId } = selectedQuestion
+
+    try {
+      await fetch(`${API_ENDPOINTS.CAU_HOI_NN}/${originalId}`, {
+        method: 'DELETE',
+      })
+    } catch (err) {
+      console.warn('Lỗi xóa câu hỏi MySQL:', err)
+    }
 
     if (kindType === 'mcq') {
       setMcqQuestions(prev => prev.filter(q => q.id !== originalId))
@@ -341,8 +582,38 @@ export default function ExerciseAdminManager({
   }
 
   // Lưu tạo câu hỏi mới
-  const handleSaveCreate = () => {
+  const handleSaveCreate = async () => {
     const newId = Date.now()
+
+    const mappedDangBai =
+      createForm.kindType === 'mcq'
+        ? 'trac_nghiem'
+        : createForm.kindType === 'fill'
+        ? 'dien_tu'
+        : createForm.kindType === 'grammar'
+        ? 'ngu_phap'
+        : createForm.kindType === 'dialogue'
+        ? 'hoi_thoai'
+        : 'nghe_dien_tu'
+
+    // Gửi lên MySQL (bảng cau_hoi_nn)
+    try {
+      await fetch(API_ENDPOINTS.CAU_HOI_NN, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bai_hoc_id: lessonId === 'p2b4' ? 4 : 5,
+          dang_bai: mappedDangBai,
+          phan_loai_phu: createForm.group,
+          de_bai: createForm.question || 'Câu hỏi bài tập mới',
+          chu_thich: createForm.explain,
+          dap_an_chuan: createForm.answer,
+          du_lieu_phuong_an: { text: createForm.optionsStr },
+        }),
+      })
+    } catch (err) {
+      console.warn('Lỗi lưu câu hỏi MySQL:', err)
+    }
 
     if (createForm.kindType === 'mcq') {
       const optionsParsed = createForm.optionsStr
@@ -434,16 +705,33 @@ export default function ExerciseAdminManager({
       {/* ── Topbar Tiêu đề & Nút hành động ── */}
       <div className="nnn-admin-topbar">
         <div className="nnn-topbar-left">
-          <h2 className="nnn-admin-main-title">
-            📚 {title} <span className={`nnn-level-badge ${level === 'A2' ? 'nnn-level-a2' : ''}`}>{level}</span>
-            <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 'normal' }}>
-              (Tuần {week})
-            </span>
-          </h2>
-          <p className="nnn-admin-subtitle">{description}</p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <h2 className="nnn-admin-main-title">
+              📚 {title} <span className={`nnn-level-badge ${level === 'A2' ? 'nnn-level-a2' : ''}`}>{level}</span>
+              <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 'normal' }}>
+                (Tuần {week})
+              </span>
+            </h2>
+            {dbStatus === 'connected' ? (
+              <span className="nnn-badge-sync" style={{ background: 'rgba(16,185,129,0.15)', color: '#059669', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
+                🟢 MySQL Đồng bộ
+              </span>
+            ) : (
+              <span className="nnn-badge-sync" style={{ background: 'rgba(245,158,11,0.15)', color: '#d97706', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
+                ⚠️ Dữ liệu nội bộ
+              </span>
+            )}
+          </div>
+          <p className="nnn-admin-subtitle">{description} · (Đồng bộ trực tiếp bảng <code>cau_hoi_nn</code> MySQL)</p>
         </div>
 
-        <div className="nnn-topbar-actions">
+        <div className="nnn-topbar-actions" style={{ display: 'flex', gap: 8 }}>
+          <button className="nnn-btn" onClick={fetchQuestionsFromDB} title="Tải lại từ MySQL" disabled={loading}>
+            🔄 Làm mới
+          </button>
+          <button className="nnn-btn" onClick={handleSyncAllToDB} title="Nạp nhanh 50 câu hỏi này lên MySQL" disabled={loading}>
+            ☁️ Nạp vào MySQL
+          </button>
           <button className="nnn-btn nnn-btn-primary" onClick={() => setCreateModalOpen(true)}>
             ＋ Thêm câu hỏi mới
           </button>

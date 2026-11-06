@@ -525,6 +525,7 @@ export const sidebarZones: SidebarZone[] = [
       },
 
       // ── Quản lý nội dung ──
+      { id: 'nnn-phan-bai', label: 'Quản lý Phần bài học', icon: '📑' },
       { id: 'nnn-tu-vung',  label: 'Quản lý Từ vựng',  icon: '🔤' },
       { id: 'nnn-ngu-phap', label: 'Quản lý Ngữ pháp', icon: '📋' },
       { id: 'nnn-ket-qua',  label: 'Kết quả học tập',  icon: '🏆' },

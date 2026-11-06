@@ -503,7 +503,7 @@ export default function QuanLyChuongTrinhNN({
               <thead>
                 <tr>
                   <th style={{ width: '70px' }}>Mã bài</th>
-                  <th style={{ minWidth: '260px' }}>Tên bài học (VN font 20px / EN font 13px)</th>
+                  <th style={{ minWidth: '260px' }}>Tên bài học</th>
                   <th style={{ minWidth: '220px' }}>Trọng tâm / Tình huống</th>
                   <th style={{ width: '80px', textAlign: 'center' }}>Cấp độ</th>
                   <th style={{ width: '100px', textAlign: 'center' }}>6 Kỹ năng</th>

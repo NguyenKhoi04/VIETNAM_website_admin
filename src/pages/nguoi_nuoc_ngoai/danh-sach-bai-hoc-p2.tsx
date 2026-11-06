@@ -1,21 +1,72 @@
 // ============================================================================
 // danh-sach-bai-hoc-p2.tsx – Quản lý danh sách bài học Phần 2 (Luyện phát âm)
-// Dành cho: Phân vùng Người nước ngoài
+// Dành cho: Phân vùng Người nước ngoài (Đồng bộ song song với MySQL qua API bai_hoc_nn)
 // ============================================================================
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
+import { API_ENDPOINTS } from '../../config/apiConfig'
 import './nguoi_nuoc_ngoai_admin.css'
 
 export interface BaiHocPhatAm {
   id: number
+  // Các trường chuẩn MySQL bai_hoc_nn
+  loai_phan?: 'phat_am' | 'chu_de'
   ma_bai: string
+  bo_bai?: number
+  so_bai?: number
+  ten_bai_vn?: string
+  ten_bai_en?: string
+  mo_ta_vn?: string | null
+  mo_ta_en?: string | null
+  cap_do: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2'
+  thu_tu?: number
+  trang_thai: 'active' | 'inactive' | number
+  roadmap_x?: number
+  roadmap_y?: number
+
+  // Các trường giao diện Admin
   ten_bai: string
   trong_tam: string
-  cap_do: 'A1' | 'A2'
   so_am_mau: number
   so_bai_tap: number
   mo_ta: string
-  trang_thai: 'active' | 'inactive'
   bai_tap_route?: string
+}
+
+export function mapRowToBaiHocP2(row: any): BaiHocPhatAm {
+  const isStatusActive =
+    row.trang_thai === 1 ||
+    row.trang_thai === '1' ||
+    row.trang_thai === true ||
+    row.trang_thai === 'active'
+
+  return {
+    id: Number(row.id) || Date.now(),
+    loai_phan: row.loai_phan || 'phat_am',
+    ma_bai: row.ma_bai || `P2B${row.id}`,
+    bo_bai: Number(row.bo_bai) || 1,
+    so_bai: Number(row.so_bai) || 1,
+    ten_bai_vn: row.ten_bai_vn || row.ten_bai || '',
+    ten_bai_en: row.ten_bai_en || '',
+    mo_ta_vn: row.mo_ta_vn || row.trong_tam || '',
+    mo_ta_en: row.mo_ta_en || row.mo_ta || '',
+    cap_do: (row.cap_do as any) || 'A1',
+    thu_tu: Number(row.thu_tu) || 1,
+    roadmap_x: row.roadmap_x !== undefined ? Number(row.roadmap_x) : 50,
+    roadmap_y: row.roadmap_y !== undefined ? Number(row.roadmap_y) : 50,
+
+    // Giao diện:
+    ten_bai: row.ten_bai_vn || row.ten_bai || '',
+    trong_tam: row.mo_ta_vn || row.trong_tam || '',
+    so_am_mau: Number(row.so_am_mau) || 20,
+    so_bai_tap: Number(row.so_bai_tap) || 15,
+    mo_ta: row.mo_ta_en || row.mo_ta || '',
+    trang_thai: isStatusActive ? 'active' : 'inactive',
+    bai_tap_route:
+      row.bai_tap_route ||
+      (row.ma_bai === 'P2B4' || row.ma_bai === 'P204'
+        ? 'nnn-p2b4-full'
+        : undefined),
+  }
 }
 
 const INITIAL_BAI_HOC_P2: BaiHocPhatAm[] = [
@@ -72,6 +123,8 @@ interface DanhSachBaiHocP2Props {
 
 export default function DanhSachBaiHocP2({ onSelectLesson }: DanhSachBaiHocP2Props) {
   const [lessons, setLessons] = useState<BaiHocPhatAm[]>(INITIAL_BAI_HOC_P2)
+  const [loading, setLoading] = useState(false)
+  const [dbSyncStatus, setDbSyncStatus] = useState<'idle' | 'syncing' | 'connected' | 'offline'>('idle')
   const [search, setSearch] = useState('')
   const [levelFilter, setLevelFilter] = useState<'all' | 'A1' | 'A2'>('all')
 
@@ -94,6 +147,59 @@ export default function DanhSachBaiHocP2({ onSelectLesson }: DanhSachBaiHocP2Pro
     trang_thai: 'active',
   })
 
+  // ── 1. TẢI DỮ LIỆU TỪ MYSQL (GET /api/bai-hoc-nn?loai_phan=phat_am) ──
+  const fetchLessonsFromDB = async () => {
+    setLoading(true)
+    setDbSyncStatus('syncing')
+    try {
+      const res = await fetch(`${API_ENDPOINTS.BAI_HOC_NN}?loai_phan=phat_am`)
+      if (!res.ok) throw new Error('Không thể tải từ máy chủ MySQL')
+      const data = await res.json()
+      if (Array.isArray(data) && data.length > 0) {
+        setLessons(data.map(mapRowToBaiHocP2))
+        setDbSyncStatus('connected')
+      } else {
+        setDbSyncStatus('connected')
+      }
+    } catch {
+      setDbSyncStatus('offline')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchLessonsFromDB()
+  }, [])
+
+  // ── ĐỒNG BỘ GỐC LÊN MYSQL ──
+  const handleSyncSeedToDB = async () => {
+    setDbSyncStatus('syncing')
+    try {
+      for (const l of INITIAL_BAI_HOC_P2) {
+        await fetch(API_ENDPOINTS.BAI_HOC_NN, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            loai_phan: 'phat_am',
+            ma_bai: l.ma_bai,
+            ten_bai_vn: l.ten_bai,
+            ten_bai_en: '',
+            mo_ta_vn: l.trong_tam,
+            mo_ta_en: l.mo_ta,
+            cap_do: l.cap_do,
+            thu_tu: l.id,
+            trang_thai: l.trang_thai === 'active' ? 1 : 0,
+          }),
+        })
+      }
+      await fetchLessonsFromDB()
+      alert('Đồng bộ bài học phát âm lên MySQL thành công!')
+    } catch {
+      alert('Lỗi đồng bộ dữ liệu lên MySQL. Vui lòng kiểm tra backend server!')
+    }
+  }
+
   const filtered = lessons.filter(l => {
     const matchSearch =
       l.ten_bai.toLowerCase().includes(search.toLowerCase()) ||
@@ -105,15 +211,31 @@ export default function DanhSachBaiHocP2({ onSelectLesson }: DanhSachBaiHocP2Pro
 
   // Thống kê
   const totalCount = lessons.length
-  const activeCount = lessons.filter(l => l.trang_thai === 'active').length
+  const activeCount = lessons.filter(l => l.trang_thai === 'active' || l.trang_thai === 1).length
   const a1Count = lessons.filter(l => l.cap_do === 'A1').length
   const a2Count = lessons.filter(l => l.cap_do === 'A2').length
 
   // Toggle trạng thái
-  const toggleStatus = (id: number) => {
+  const toggleStatus = async (id: number) => {
+    const target = lessons.find(l => l.id === id)
+    if (!target) return
+    const isNowActive = target.trang_thai === 'active' || target.trang_thai === 1
+    const nextStatusNum = isNowActive ? 0 : 1
+    const nextStatusText = isNowActive ? 'inactive' : 'active'
+
     setLessons(prev =>
-      prev.map(l => (l.id === id ? { ...l, trang_thai: l.trang_thai === 'active' ? 'inactive' : 'active' } : l))
+      prev.map(l => (l.id === id ? { ...l, trang_thai: nextStatusText } : l))
     )
+
+    try {
+      await fetch(`${API_ENDPOINTS.BAI_HOC_NN}/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trang_thai: nextStatusNum }),
+      })
+    } catch (err) {
+      console.warn('Lỗi đồng bộ trạng thái lên MySQL:', err)
+    }
   }
 
   // Thêm mới
@@ -131,17 +253,46 @@ export default function DanhSachBaiHocP2({ onSelectLesson }: DanhSachBaiHocP2Pro
     setCreateModalOpen(true)
   }
 
-  const handleSaveCreate = () => {
+  const handleSaveCreate = async () => {
     if (!form.ten_bai.trim()) {
       alert('Vui lòng nhập tên bài học!')
       return
     }
-    const newLesson: BaiHocPhatAm = {
-      ...form,
-      id: Date.now(),
+
+    try {
+      const res = await fetch(API_ENDPOINTS.BAI_HOC_NN, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          loai_phan: 'phat_am',
+          ma_bai: form.ma_bai,
+          ten_bai_vn: form.ten_bai,
+          ten_bai_en: '',
+          mo_ta_vn: form.trong_tam,
+          mo_ta_en: form.mo_ta,
+          cap_do: form.cap_do,
+          thu_tu: lessons.length + 1,
+          trang_thai: form.trang_thai === 'active' ? 1 : 0,
+        }),
+      })
+      const result = await res.json()
+      const newId = result.id || Date.now()
+
+      const newLesson: BaiHocPhatAm = {
+        ...form,
+        id: newId,
+        loai_phan: 'phat_am',
+        ten_bai_vn: form.ten_bai,
+        mo_ta_vn: form.trong_tam,
+        mo_ta_en: form.mo_ta,
+      }
+      setLessons(prev => [...prev, newLesson])
+      setCreateModalOpen(false)
+    } catch {
+      const newLesson: BaiHocPhatAm = { ...form, id: Date.now() }
+      setLessons(prev => [...prev, newLesson])
+      setCreateModalOpen(false)
     }
-    setLessons(prev => [...prev, newLesson])
-    setCreateModalOpen(false)
   }
 
   // Chỉnh sửa
@@ -155,13 +306,32 @@ export default function DanhSachBaiHocP2({ onSelectLesson }: DanhSachBaiHocP2Pro
       so_am_mau: lesson.so_am_mau,
       so_bai_tap: lesson.so_bai_tap,
       mo_ta: lesson.mo_ta,
-      trang_thai: lesson.trang_thai,
+      trang_thai: lesson.trang_thai === 1 ? 'active' : lesson.trang_thai === 0 ? 'inactive' : lesson.trang_thai,
     })
     setEditModalOpen(true)
   }
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (!selectedLesson) return
+
+    try {
+      await fetch(`${API_ENDPOINTS.BAI_HOC_NN}/${selectedLesson.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          loai_phan: 'phat_am',
+          ma_bai: form.ma_bai,
+          ten_bai_vn: form.ten_bai,
+          mo_ta_vn: form.trong_tam,
+          mo_ta_en: form.mo_ta,
+          cap_do: form.cap_do,
+          trang_thai: form.trang_thai === 'active' ? 1 : 0,
+        }),
+      })
+    } catch (err) {
+      console.warn('Lỗi cập nhật MySQL:', err)
+    }
+
     setLessons(prev =>
       prev.map(l => (l.id === selectedLesson.id ? { ...l, ...form } : l))
     )
@@ -169,8 +339,17 @@ export default function DanhSachBaiHocP2({ onSelectLesson }: DanhSachBaiHocP2Pro
   }
 
   // Xóa
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!selectedLesson) return
+
+    try {
+      await fetch(`${API_ENDPOINTS.BAI_HOC_NN}/${selectedLesson.id}`, {
+        method: 'DELETE',
+      })
+    } catch (err) {
+      console.warn('Lỗi xóa MySQL:', err)
+    }
+
     setLessons(prev => prev.filter(l => l.id !== selectedLesson.id))
     setDeleteModalOpen(false)
   }
@@ -180,14 +359,35 @@ export default function DanhSachBaiHocP2({ onSelectLesson }: DanhSachBaiHocP2Pro
       {/* ── Topbar ── */}
       <div className="nnn-admin-topbar">
         <div className="nnn-topbar-left">
-          <h2 className="nnn-admin-main-title">
-            🗣️ Phần 2: Luyện phát âm – Danh sách bài học
-          </h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <h2 className="nnn-admin-main-title">
+              🗣️ Phần 2: Luyện phát âm – Danh sách bài học
+            </h2>
+            {dbSyncStatus === 'connected' ? (
+              <span className="nnn-badge-sync" style={{ background: 'rgba(16,185,129,0.15)', color: '#059669', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
+                🟢 MySQL Đồng bộ
+              </span>
+            ) : dbSyncStatus === 'syncing' ? (
+              <span className="nnn-badge-sync" style={{ background: 'rgba(59,130,246,0.15)', color: '#2563eb', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
+                🔄 Đang nạp MySQL...
+              </span>
+            ) : (
+              <span className="nnn-badge-sync" style={{ background: 'rgba(245,158,11,0.15)', color: '#d97706', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
+                ⚠️ Dữ liệu nội bộ
+              </span>
+            )}
+          </div>
           <p className="nnn-admin-subtitle">
-            Quản trị chương trình luyện phát âm tiếng Việt dành cho người nước ngoài (Nguyên âm, Phụ âm, 6 Thanh điệu & Biến điệu)
+            Quản trị chương trình luyện phát âm tiếng Việt dành cho người nước ngoài (Đồng bộ trực tiếp bảng <code>bai_hoc_nn</code> MySQL)
           </p>
         </div>
-        <div className="nnn-topbar-actions">
+        <div className="nnn-topbar-actions" style={{ display: 'flex', gap: 8 }}>
+          <button className="nnn-btn" onClick={fetchLessonsFromDB} title="Tải lại từ MySQL" disabled={loading}>
+            🔄 Làm mới
+          </button>
+          <button className="nnn-btn" onClick={handleSyncSeedToDB} title="Khởi tạo hoặc đồng bộ toàn bộ bài học lên MySQL">
+            ☁️ Đồng bộ MySQL
+          </button>
           <button className="nnn-btn nnn-btn-primary" onClick={handleOpenCreate}>
             ＋ Thêm bài học mới
           </button>

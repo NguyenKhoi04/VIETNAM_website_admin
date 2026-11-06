@@ -1,23 +1,78 @@
 // ============================================================================
 // danh-sach-chu-de-p3.tsx – Quản lý danh sách chủ đề Phần 3 (Bài học theo chủ đề)
-// Dành cho: Phân vùng Người nước ngoài
+// Dành cho: Phân vùng Người nước ngoài (Đồng bộ song song với MySQL qua API bai_hoc_nn)
 // ============================================================================
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
+import { API_ENDPOINTS } from '../../config/apiConfig'
 import './nguoi_nuoc_ngoai_admin.css'
 
 export interface ChuDeNNN {
   id: number
+  // Các trường chuẩn Database MySQL (bai_hoc_nn)
+  loai_phan?: 'phat_am' | 'chu_de'
+  ma_bai?: string
+  bo_bai?: number
+  so_bai?: number
+  ten_bai_vn?: string
+  ten_bai_en?: string
+  mo_ta_vn?: string | null
+  mo_ta_en?: string | null
+  cap_do: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2'
+  thu_tu?: number
+  trang_thai: 'active' | 'inactive' | number
+  roadmap_x?: number
+  roadmap_y?: number
+
+  // Các trường hiển thị song song / alias trên giao diện Admin
   ma_chu_de: string
   ten_chu_de: string
   ten_tieng_anh: string
-  cap_do: 'A1' | 'A2' | 'B1'
   so_tu_vung: number
   so_mau_cau: number
   so_bai_tap: number
   tinh_huong: string
   mo_ta: string
-  trang_thai: 'active' | 'inactive'
   bai_tap_route?: string
+}
+
+export function mapRowToChuDe(row: any): ChuDeNNN {
+  const isStatusActive =
+    row.trang_thai === 1 ||
+    row.trang_thai === '1' ||
+    row.trang_thai === true ||
+    row.trang_thai === 'active'
+
+  return {
+    id: Number(row.id) || Date.now(),
+    loai_phan: row.loai_phan || 'chu_de',
+    ma_bai: row.ma_bai || row.ma_chu_de || '',
+    bo_bai: Number(row.bo_bai) || 1,
+    so_bai: Number(row.so_bai) || 1,
+    ten_bai_vn: row.ten_bai_vn || row.ten_chu_de || '',
+    ten_bai_en: row.ten_bai_en || row.ten_tieng_anh || '',
+    mo_ta_vn: row.mo_ta_vn || row.tinh_huong || '',
+    mo_ta_en: row.mo_ta_en || row.mo_ta || '',
+    cap_do: (row.cap_do as any) || 'A1',
+    thu_tu: Number(row.thu_tu) || 1,
+    roadmap_x: row.roadmap_x !== undefined ? Number(row.roadmap_x) : 50,
+    roadmap_y: row.roadmap_y !== undefined ? Number(row.roadmap_y) : 50,
+
+    // Song song với UI:
+    ma_chu_de: row.ma_bai || row.ma_chu_de || `CD${row.id}`,
+    ten_chu_de: row.ten_bai_vn || row.ten_chu_de || '',
+    ten_tieng_anh: row.ten_bai_en || row.ten_tieng_anh || '',
+    so_tu_vung: Number(row.so_tu_vung) || 25,
+    so_mau_cau: Number(row.so_mau_cau) || 12,
+    so_bai_tap: Number(row.so_bai_tap) || 15,
+    tinh_huong: row.mo_ta_vn || row.tinh_huong || '',
+    mo_ta: row.mo_ta_en || row.mo_ta || '',
+    trang_thai: isStatusActive ? 'active' : 'inactive',
+    bai_tap_route:
+      row.bai_tap_route ||
+      (row.ma_bai === 'CD001' || row.ma_chu_de === 'CD001'
+        ? 'nnn-p3b5-full'
+        : undefined),
+  }
 }
 
 const INITIAL_CHU_DE_P3: ChuDeNNN[] = [
@@ -134,6 +189,8 @@ interface DanhSachChuDeP3Props {
 
 export default function DanhSachChuDeP3({ onSelectTopic }: DanhSachChuDeP3Props) {
   const [topics, setTopics] = useState<ChuDeNNN[]>(INITIAL_CHU_DE_P3)
+  const [loading, setLoading] = useState(false)
+  const [dbSyncStatus, setDbSyncStatus] = useState<'idle' | 'syncing' | 'connected' | 'offline'>('idle')
   const [search, setSearch] = useState('')
   const [levelFilter, setLevelFilter] = useState<'all' | 'A1' | 'A2' | 'B1'>('all')
 
@@ -158,6 +215,60 @@ export default function DanhSachChuDeP3({ onSelectTopic }: DanhSachChuDeP3Props)
     trang_thai: 'active',
   })
 
+  // ── 1. TẢI DỮ LIỆU TỪ MYSQL (GET /api/bai-hoc-nn?loai_phan=chu_de) ──
+  const fetchTopicsFromDB = async () => {
+    setLoading(true)
+    setDbSyncStatus('syncing')
+    try {
+      const res = await fetch(`${API_ENDPOINTS.BAI_HOC_NN}?loai_phan=chu_de`)
+      if (!res.ok) throw new Error('Không thể tải từ máy chủ MySQL')
+      const data = await res.json()
+      if (Array.isArray(data) && data.length > 0) {
+        setTopics(data.map(mapRowToChuDe))
+        setDbSyncStatus('connected')
+      } else {
+        // Nếu MySQL chưa có dữ liệu, giữ fallback
+        setDbSyncStatus('connected')
+      }
+    } catch {
+      setDbSyncStatus('offline')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchTopicsFromDB()
+  }, [])
+
+  // ── ĐỒNG BỘ GỐC LÊN MYSQL (NẾU DB TRỐNG HOẶC MUỐN ĐỒNG BỘ TOÀN BỘ) ──
+  const handleSyncSeedToDB = async () => {
+    setDbSyncStatus('syncing')
+    try {
+      for (const t of INITIAL_CHU_DE_P3) {
+        await fetch(API_ENDPOINTS.BAI_HOC_NN, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            loai_phan: 'chu_de',
+            ma_bai: t.ma_chu_de,
+            ten_bai_vn: t.ten_chu_de,
+            ten_bai_en: t.ten_tieng_anh,
+            mo_ta_vn: t.tinh_huong,
+            mo_ta_en: t.mo_ta,
+            cap_do: t.cap_do,
+            thu_tu: t.id,
+            trang_thai: t.trang_thai === 'active' ? 1 : 0,
+          }),
+        })
+      }
+      await fetchTopicsFromDB()
+      alert('Đồng bộ danh sách chủ đề lên MySQL thành công!')
+    } catch {
+      alert('Lỗi đồng bộ dữ liệu lên MySQL. Vui lòng kiểm tra backend server!')
+    }
+  }
+
   const filtered = topics.filter(t => {
     const matchSearch =
       t.ten_chu_de.toLowerCase().includes(search.toLowerCase()) ||
@@ -170,19 +281,37 @@ export default function DanhSachChuDeP3({ onSelectTopic }: DanhSachChuDeP3Props)
 
   // Thống kê
   const totalCount = topics.length
-  const activeCount = topics.filter(t => t.trang_thai === 'active').length
+  const activeCount = topics.filter(t => t.trang_thai === 'active' || t.trang_thai === 1).length
   const a1Count = topics.filter(t => t.cap_do === 'A1').length
   const a2Count = topics.filter(t => t.cap_do === 'A2').length
-  const totalVocab = topics.reduce((s, t) => s + t.so_tu_vung, 0)
+  const totalVocab = topics.reduce((s, t) => s + (t.so_tu_vung || 0), 0)
 
-  // Toggle trạng thái
-  const toggleStatus = (id: number) => {
+  // ── 2. TOGGLE TRẠNG THÁI (PUT /api/bai-hoc-nn/:id) ──
+  const toggleStatus = async (id: number) => {
+    const target = topics.find(t => t.id === id)
+    if (!target) return
+    const isNowActive = target.trang_thai === 'active' || target.trang_thai === 1
+    const nextStatusNum = isNowActive ? 0 : 1
+    const nextStatusText = isNowActive ? 'inactive' : 'active'
+
+    // Cập nhật UI ngay lập tức
     setTopics(prev =>
-      prev.map(t => (t.id === id ? { ...t, trang_thai: t.trang_thai === 'active' ? 'inactive' : 'active' } : t))
+      prev.map(t => (t.id === id ? { ...t, trang_thai: nextStatusText } : t))
     )
+
+    // Đồng bộ lên MySQL
+    try {
+      await fetch(`${API_ENDPOINTS.BAI_HOC_NN}/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trang_thai: nextStatusNum }),
+      })
+    } catch (err) {
+      console.warn('Lỗi đồng bộ trạng thái lên MySQL:', err)
+    }
   }
 
-  // Thêm mới
+  // ── 3. THÊM MỚI CHỦ ĐỀ (POST /api/bai-hoc-nn) ──
   const handleOpenCreate = () => {
     const nextNum = topics.length + 1
     const nextCode = nextNum < 10 ? `CD0${nextNum}` : `CD${nextNum}`
@@ -201,20 +330,52 @@ export default function DanhSachChuDeP3({ onSelectTopic }: DanhSachChuDeP3Props)
     setCreateModalOpen(true)
   }
 
-  const handleSaveCreate = () => {
+  const handleSaveCreate = async () => {
     if (!form.ten_chu_de.trim()) {
       alert('Vui lòng nhập tên chủ đề!')
       return
     }
-    const newTopic: ChuDeNNN = {
-      ...form,
-      id: Date.now(),
+
+    try {
+      const res = await fetch(API_ENDPOINTS.BAI_HOC_NN, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          loai_phan: 'chu_de',
+          ma_bai: form.ma_chu_de,
+          ten_bai_vn: form.ten_chu_de,
+          ten_bai_en: form.ten_tieng_anh,
+          mo_ta_vn: form.tinh_huong,
+          mo_ta_en: form.mo_ta,
+          cap_do: form.cap_do,
+          thu_tu: topics.length + 1,
+          trang_thai: form.trang_thai === 'active' ? 1 : 0,
+        }),
+      })
+      const result = await res.json()
+      const newId = result.id || Date.now()
+
+      const newTopic: ChuDeNNN = {
+        ...form,
+        id: newId,
+        loai_phan: 'chu_de',
+        ma_bai: form.ma_chu_de,
+        ten_bai_vn: form.ten_chu_de,
+        ten_bai_en: form.ten_tieng_anh,
+        mo_ta_vn: form.tinh_huong,
+        mo_ta_en: form.mo_ta,
+      }
+      setTopics(prev => [...prev, newTopic])
+      setCreateModalOpen(false)
+    } catch {
+      // Fallback lưu local nếu server bận
+      const newTopic: ChuDeNNN = { ...form, id: Date.now() }
+      setTopics(prev => [...prev, newTopic])
+      setCreateModalOpen(false)
     }
-    setTopics(prev => [...prev, newTopic])
-    setCreateModalOpen(false)
   }
 
-  // Chỉnh sửa
+  // ── 4. CHỈNH SỬA CHỦ ĐỀ (PUT /api/bai-hoc-nn/:id) ──
   const handleOpenEdit = (topic: ChuDeNNN) => {
     setSelectedTopic(topic)
     setForm({
@@ -227,22 +388,63 @@ export default function DanhSachChuDeP3({ onSelectTopic }: DanhSachChuDeP3Props)
       so_bai_tap: topic.so_bai_tap,
       tinh_huong: topic.tinh_huong,
       mo_ta: topic.mo_ta,
-      trang_thai: topic.trang_thai,
+      trang_thai: topic.trang_thai === 1 ? 'active' : topic.trang_thai === 0 ? 'inactive' : topic.trang_thai,
     })
     setEditModalOpen(true)
   }
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (!selectedTopic) return
+
+    try {
+      await fetch(`${API_ENDPOINTS.BAI_HOC_NN}/${selectedTopic.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          loai_phan: 'chu_de',
+          ma_bai: form.ma_chu_de,
+          ten_bai_vn: form.ten_chu_de,
+          ten_bai_en: form.ten_tieng_anh,
+          mo_ta_vn: form.tinh_huong,
+          mo_ta_en: form.mo_ta,
+          cap_do: form.cap_do,
+          trang_thai: form.trang_thai === 'active' ? 1 : 0,
+        }),
+      })
+    } catch (err) {
+      console.warn('Lỗi cập nhật MySQL:', err)
+    }
+
     setTopics(prev =>
-      prev.map(t => (t.id === selectedTopic.id ? { ...t, ...form } : t))
+      prev.map(t =>
+        t.id === selectedTopic.id
+          ? {
+              ...t,
+              ...form,
+              ma_bai: form.ma_chu_de,
+              ten_bai_vn: form.ten_chu_de,
+              ten_bai_en: form.ten_tieng_anh,
+              mo_ta_vn: form.tinh_huong,
+              mo_ta_en: form.mo_ta,
+            }
+          : t
+      )
     )
     setEditModalOpen(false)
   }
 
-  // Xóa
-  const handleConfirmDelete = () => {
+  // ── 5. XÓA CHỦ ĐỀ (DELETE /api/bai-hoc-nn/:id) ──
+  const handleConfirmDelete = async () => {
     if (!selectedTopic) return
+
+    try {
+      await fetch(`${API_ENDPOINTS.BAI_HOC_NN}/${selectedTopic.id}`, {
+        method: 'DELETE',
+      })
+    } catch (err) {
+      console.warn('Lỗi xóa MySQL:', err)
+    }
+
     setTopics(prev => prev.filter(t => t.id !== selectedTopic.id))
     setDeleteModalOpen(false)
   }
@@ -252,14 +454,35 @@ export default function DanhSachChuDeP3({ onSelectTopic }: DanhSachChuDeP3Props)
       {/* ── Topbar ── */}
       <div className="nnn-admin-topbar">
         <div className="nnn-topbar-left">
-          <h2 className="nnn-admin-main-title">
-            🎯 Phần 3: Bài học theo chủ đề – Danh sách chủ đề
-          </h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <h2 className="nnn-admin-main-title">
+              🎯 Phần 3: Bài học theo chủ đề – Danh sách chủ đề
+            </h2>
+            {dbSyncStatus === 'connected' ? (
+              <span className="nnn-badge-sync" style={{ background: 'rgba(16,185,129,0.15)', color: '#059669', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
+                🟢 MySQL Đồng bộ
+              </span>
+            ) : dbSyncStatus === 'syncing' ? (
+              <span className="nnn-badge-sync" style={{ background: 'rgba(59,130,246,0.15)', color: '#2563eb', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
+                🔄 Đang nạp MySQL...
+              </span>
+            ) : (
+              <span className="nnn-badge-sync" style={{ background: 'rgba(245,158,11,0.15)', color: '#d97706', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
+                ⚠️ Dữ liệu nội bộ
+              </span>
+            )}
+          </div>
           <p className="nnn-admin-subtitle">
-            Quản trị các chủ đề giao tiếp thực tế cho người nước ngoài (Chào hỏi, Gia đình, Mua sắm, Ẩm thực, Giao thông, Du lịch)
+            Quản trị các chủ đề giao tiếp thực tế cho người nước ngoài (Đồng bộ trực tiếp bảng <code>bai_hoc_nn</code> MySQL)
           </p>
         </div>
-        <div className="nnn-topbar-actions">
+        <div className="nnn-topbar-actions" style={{ display: 'flex', gap: 8 }}>
+          <button className="nnn-btn" onClick={fetchTopicsFromDB} title="Tải lại từ MySQL" disabled={loading}>
+            🔄 Làm mới
+          </button>
+          <button className="nnn-btn" onClick={handleSyncSeedToDB} title="Khởi tạo hoặc đồng bộ toàn bộ chủ đề lên MySQL">
+            ☁️ Đồng bộ MySQL
+          </button>
           <button className="nnn-btn nnn-btn-primary" onClick={handleOpenCreate}>
             ＋ Thêm chủ đề mới
           </button>

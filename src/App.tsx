@@ -26,6 +26,8 @@ function App() {
 
   return (
     <Routes>
+      <Route path="/dang-nhap" element={<DangNhap onLogin={handleLogin} />} />
+      <Route path="/login" element={<DangNhap onLogin={handleLogin} />} />
       <Route
         path="/"
         element={
@@ -34,7 +36,14 @@ function App() {
           </ProtectedRoute>
         }
       />
-      <Route path="/dang-nhap" element={<DangNhap onLogin={handleLogin} />} />
+      <Route
+        path="/:pageId"
+        element={
+          <ProtectedRoute>
+            <TrangChu />
+          </ProtectedRoute>
+        }
+      />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
