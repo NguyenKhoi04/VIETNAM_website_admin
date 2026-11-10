@@ -3,6 +3,7 @@
 // Nút Thêm ở đầu bảng, icon Sửa (bút chì) & Xóa (thùng rác) tự vẽ SVG
 // ========================
 import { useState, useEffect } from 'react'
+import BASE_URL from '../config/apiConfig'
 import './BaiDocList.css'
 
 // ── Types ──────────────────────────────────────────────────────────────
@@ -296,8 +297,19 @@ function ConfirmDelete({
   )
 }
 
+// ── Dữ liệu mẫu Fallback khi chưa kết nối được MySQL ──────────────────────
+const FALLBACK_BAI_DOC: BaiDoc[] = [
+  { id: 1, lop_id: 1, chu_de_id: 1, tuan_so: 1, bai_so: 1, ten_bai: 'Bài 1: A a', tac_gia: 'Bộ Giáo Dục', noi_dung_day_du: 'Bé Na có con cá mạ. Ba dẫn bé đi đò.', thu_tu: 1 },
+  { id: 2, lop_id: 1, chu_de_id: 1, tuan_so: 1, bai_so: 2, ten_bai: 'Bài 2: B b', tac_gia: 'Bộ Giáo Dục', noi_dung_day_du: 'Bà bế bé Bo. Ba bẻ bắp ngô.', thu_tu: 2 },
+  { id: 3, lop_id: 1, chu_de_id: 1, tuan_so: 1, bai_so: 3, ten_bai: 'Bài 3: C c', tac_gia: 'Bộ Giáo Dục', noi_dung_day_du: 'Cò có bộ lông trắng phau. Cá bơi lội dưới hồ sen.', thu_tu: 3 },
+  { id: 4, lop_id: 1, chu_de_id: 2, tuan_so: 2, bai_so: 4, ten_bai: 'Bài 4: D d - Đ đ', tac_gia: 'Bộ Giáo Dục', noi_dung_day_du: 'Dê con đi đò qua sông. Đò đầy ắp dưa và đu đủ.', thu_tu: 4 },
+  { id: 5, lop_id: 2, chu_de_id: 3, tuan_so: 3, bai_so: 1, ten_bai: 'Bài 1: Ngày khai trường', tac_gia: 'Nguyễn Bùi Vợi', noi_dung_day_du: 'Sáng nay mùa thu sang. Tiếng trống trường rộn rã khai giảng năm học mới...', thu_tu: 1 },
+  { id: 6, lop_id: 2, chu_de_id: 3, tuan_so: 4, bai_so: 2, ten_bai: 'Bài 2: Phần thưởng', tac_gia: 'Phỏng theo V-la-đi-mia', noi_dung_day_du: 'Na là một cô bé tốt bụng, hay giúp đỡ bạn bè trong lớp...', thu_tu: 2 },
+  { id: 7, lop_id: 3, chu_de_id: 4, tuan_so: 5, bai_so: 1, ten_bai: 'Bài 1: Cậu học sinh mới', tac_gia: 'Thầy giáo Lu-i Pa-xtơ', noi_dung_day_du: 'Con đường từ nhà đến trường dài và gập ghềnh đá sỏi...', thu_tu: 1 }
+]
+
 // ── Main Component ──────────────────────────────────────────────────────
-const API_BASE = 'http://localhost:5000'
+const API_BASE = BASE_URL
 
 export default function BaiDocList() {
   const [list, setList] = useState<BaiDoc[]>([])
@@ -305,6 +317,7 @@ export default function BaiDocList() {
   const [error, setError] = useState('')
   const [filterLop, setFilterLop] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
+  const [isUsingFallback, setIsUsingFallback] = useState(false)
 
   // Modal
   const [showModal, setShowModal] = useState(false)
@@ -326,18 +339,41 @@ export default function BaiDocList() {
   }
 
   // ── Fetch ──
-  const fetchList = () => {
+  const fetchList = async () => {
     setLoading(true)
     setError('')
     const url = filterLop
       ? `${API_BASE}/api/bai-doc?lop_id=${filterLop}`
       : `${API_BASE}/api/bai-doc`
 
-    fetch(url)
-      .then(r => r.json())
-      .then((data: BaiDoc[]) => setList(Array.isArray(data) ? data : []))
-      .catch(err => setError('Không thể kết nối API: ' + err.message))
-      .finally(() => setLoading(false))
+    try {
+      const res = await fetch(url)
+      if (!res.ok) {
+        throw new Error(`Mã phản hồi HTTP ${res.status} (${res.statusText || 'Not Found'})`)
+      }
+      const data = await res.json()
+      if (Array.isArray(data) && data.length > 0) {
+        setList(data)
+        setIsUsingFallback(false)
+      } else {
+        // Nếu DB chưa có dữ liệu thì nạp fallback
+        const filteredFallback = FALLBACK_BAI_DOC.filter(
+          item => !filterLop || String(item.lop_id) === String(filterLop)
+        )
+        setList(filteredFallback)
+        setIsUsingFallback(true)
+      }
+    } catch (err: any) {
+      console.warn('Lỗi kết nối /api/bai-doc:', err.message)
+      setError(`Không thể tải từ backend (${err.message}). Đang sử dụng danh sách mẫu.`)
+      const filteredFallback = FALLBACK_BAI_DOC.filter(
+        item => !filterLop || String(item.lop_id) === String(filterLop)
+      )
+      setList(filteredFallback)
+      setIsUsingFallback(true)
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -487,7 +523,20 @@ export default function BaiDocList() {
       <div className="bai-doc-list-header">
         <div>
           <h1 className="bai-doc-list-title">📋 Danh sách bài đọc</h1>
-          <p className="bai-doc-list-sub">Quản lý toàn bộ bài đọc trong hệ thống</p>
+          <p className="bai-doc-list-sub">
+            Quản lý toàn bộ bài đọc trong hệ thống
+            <span style={{ marginLeft: 12 }}>
+              {isUsingFallback ? (
+                <span style={{ fontSize: '12px', background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', borderRadius: '12px', padding: '2px 8px', fontWeight: 500 }}>
+                  ⚠️ Dữ liệu mẫu (Backend 404/Offline)
+                </span>
+              ) : (
+                <span style={{ fontSize: '12px', background: '#dcfce7', color: '#166534', border: '1px solid #bbf7d0', borderRadius: '12px', padding: '2px 8px', fontWeight: 500 }}>
+                  🟢 MySQL ({API_BASE})
+                </span>
+              )}
+            </span>
+          </p>
         </div>
         <button id="btn-them-bai-doc" className="bd-btn-primary" onClick={handleAdd}>
           <svg
