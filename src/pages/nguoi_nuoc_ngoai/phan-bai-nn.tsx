@@ -394,7 +394,21 @@ export default function PhanBaiNN() {
                     )}
                   </td>
                   <td>
-                    <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        minWidth: '360px',
+                        minHeight: '225px',
+                        padding: '12px 14px',
+                        background: '#f8fafc',
+                        border: '1px solid #cbd5e1',
+                        borderRadius: '10px',
+                        fontSize: '13.5px',
+                        color: 'var(--text-primary)',
+                        lineHeight: 1.65,
+                        whiteSpace: 'pre-wrap',
+                        wordBreak: 'break-word',
+                      }}
+                    >
                       {item.noi_dung || <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>(Chưa có nội dung)</span>}
                     </div>
                   </td>
@@ -571,10 +585,11 @@ export default function PhanBaiNN() {
               </div>
 
               <div className="nnn-form-row">
-                <label>Nội dung chi tiết (HTML hoặc mô tả bài giảng)</label>
+                <label>Nội dung chi tiết (noi_dung - longtext, tối thiểu 10 dòng)</label>
                 <textarea
                   className="nnn-input nnn-input-wide"
-                  rows={4}
+                  rows={12}
+                  style={{ minHeight: 250, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}
                   placeholder="Nhập nội dung giảng dạy, hướng dẫn bài học, tóm tắt lý thuyết..."
                   value={formData.noi_dung}
                   onChange={e => setFormData(p => ({ ...p, noi_dung: e.target.value }))}

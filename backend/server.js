@@ -8,24 +8,29 @@ const fs = require('fs');
 
 const app = express();
 app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '20mb' }));
+app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 
-// 1. Cấu hình thông tin tài khoản MySQL
-const db = mysql.createConnection({
+// 1. Cấu hình thông tin tài khoản MySQL (Pool tự động kết nối lại khi idle)
+const db = mysql.createPool({
   host: 'localhost',
   user: 'root',
   password: '123456',
   database: 'luyenviet_chinhta_vn_1thang10',
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0,
+  charset: 'utf8mb4',
 });
 
 // 2. Kiểm tra kết nối Database
-db.connect((err) => {
+db.getConnection((err, conn) => {
   if (err) {
     console.error('Lỗi kết nối MySQL:', err.message);
     return;
   }
   console.log('Đã kết nối MySQL thành công!');
+  conn.release();
 });
 
 // 3. API kiểm tra server hoạt động
@@ -239,14 +244,45 @@ app.delete('/api/users/:id', (req, res) => {
   });
 });
 
-// 5. API lấy danh sách vai trò
+// 5. API lấy danh sách vai trò (CRUD /api/roles)
 app.get('/api/roles', (req, res) => {
-  const sql = 'SELECT id, ma, ten_vn, ten_en, icon FROM vai_tro';
+  const sql = 'SELECT id, ma, ten_vn, ten_en, icon FROM vai_tro ORDER BY id ASC';
   db.query(sql, (err, results) => {
     if (err) {
       return res.status(500).json({ error: err.message });
     }
     res.json(results);
+  });
+});
+
+app.post('/api/roles', (req, res) => {
+  const { id, ma, ten_vn, ten_en, icon } = req.body;
+  const sql = id
+    ? 'INSERT INTO vai_tro (id, ma, ten_vn, ten_en, icon) VALUES (?, ?, ?, ?, ?)'
+    : 'INSERT INTO vai_tro (ma, ten_vn, ten_en, icon) VALUES (?, ?, ?, ?)';
+  const params = id ? [id, ma, ten_vn, ten_en, icon || null] : [ma, ten_vn, ten_en, icon || null];
+  db.query(sql, params, (err, result) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.status(201).json({ message: 'Thêm vai trò thành công!', id: id || result.insertId });
+  });
+});
+
+app.put('/api/roles/:id', (req, res) => {
+  const { ma, ten_vn, ten_en, icon } = req.body;
+  db.query(
+    'UPDATE vai_tro SET ma=?, ten_vn=?, ten_en=?, icon=? WHERE id=?',
+    [ma, ten_vn, ten_en, icon || null, req.params.id],
+    (err) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ message: 'Cập nhật vai trò thành công!' });
+    }
+  );
+});
+
+app.delete('/api/roles/:id', (req, res) => {
+  db.query('DELETE FROM vai_tro WHERE id = ?', [req.params.id], (err) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.json({ message: 'Xóa vai trò thành công!' });
   });
 });
 
@@ -1413,6 +1449,476 @@ app.post('/api/ket-qua-chinh-ta', (req, res) => {
 
 
 
+
+// ============================================================================
+// HỆ THỐNG CRUD TRỰC TIẾP CHO TOÀN BỘ 39 BẢNG SQL (luyenviet_chinhta_vn_1thang10)
+// ============================================================================
+
+// API upload file dùng chung cho ảnh / âm thanh / video
+app.post('/api/upload-file', upload.single('file'), (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: 'Không nhận được file tải lên' });
+  }
+  res.json({ url: `/uploads/${req.file.filename}`, filename: req.file.filename });
+});
+
+// API thống kê tổng quan trực tiếp từ MySQL
+app.get('/api/dashboard-stats', (req, res) => {
+  const queries = {
+    nguoi_dung: 'SELECT COUNT(*) AS cnt FROM nguoi_dung',
+    bai_doc: 'SELECT COUNT(*) AS cnt FROM bai_doc',
+    bai_hoc_nn: 'SELECT COUNT(*) AS cnt FROM bai_hoc_nn',
+    tu_vung: 'SELECT COUNT(*) AS cnt FROM tu_vung',
+    cau_hoi_nn: 'SELECT COUNT(*) AS cnt FROM cau_hoi_nn',
+    tu_vung_vung_mien: 'SELECT COUNT(*) AS cnt FROM tu_vung_vung_mien',
+    bai_chinh_ta_hs: 'SELECT COUNT(*) AS cnt FROM bai_chinh_ta_hs',
+    bai_luyen_viet: 'SELECT COUNT(*) AS cnt FROM bai_luyen_viet',
+  };
+
+  const keys = Object.keys(queries);
+  const stats = {};
+  let pending = keys.length;
+
+  keys.forEach((key) => {
+    db.query(queries[key], (err, rows) => {
+      stats[key] = !err && rows && rows[0] ? rows[0].cnt : 0;
+      pending -= 1;
+      if (pending === 0) {
+        res.json(stats);
+      }
+    });
+  });
+});
+
+const SQL_TABLES_CONFIG = {
+  am_thanh_bai_doc: {
+    pk: 'id',
+    cols: ['bai_doc_id', 'doan_id', 'loai', 'ma_key', 'duong_dan'],
+    orderBy: 'id ASC',
+  },
+  am_thanh_chu_am: {
+    pk: 'id',
+    cols: ['chu_am_id', 'loai_am', 'ma_key', 'duong_dan', 'thu_tu'],
+    orderBy: 'thu_tu ASC, id ASC',
+  },
+  am_thanh_tts: {
+    pk: 'id',
+    cols: ['ma_key', 'van_ban_goc', 'ngon_ngu', 'giong_doc', 'duong_dan', 'dinh_dang', 'kich_thuoc', 'thoi_luong_giay', 'tao_bang', 'ngay_tao'],
+    autoTs: ['ngay_tao'],
+    orderBy: 'id DESC',
+  },
+  bai_chinh_ta_hs: {
+    pk: 'id',
+    cols: ['lop_id', 'tuan_so', 'tieu_de', 'de_bai_goc', 'file_audio_mau', 'huong_dan', 'thu_tu'],
+    orderBy: 'lop_id ASC, thu_tu ASC, id ASC',
+  },
+  bai_doc: {
+    pk: 'id',
+    cols: ['lop_id', 'chu_de_id', 'tuan_so', 'bai_so', 'ten_bai', 'hinh_anh_bai', 'tac_gia', 'noi_dung_day_du', 'thu_tu'],
+    orderBy: 'lop_id ASC, thu_tu ASC, id ASC',
+  },
+  bai_hoc_lop1_phan1: {
+    pk: 'id',
+    cols: ['tuan_id', 'ten_bai_hoc', 'hinh_anh_bai', 'thu_tu'],
+    orderBy: 'thu_tu ASC, id ASC',
+  },
+  bai_hoc_nn: {
+    pk: 'id',
+    cols: ['loai_phan', 'ma_bai', 'bo_bai', 'so_bai', 'ten_bai_vn', 'ten_bai_en', 'mo_ta_vn', 'mo_ta_en', 'cap_do', 'thu_tu', 'trang_thai', 'roadmap_x', 'roadmap_y'],
+    orderBy: 'loai_phan ASC, thu_tu ASC, id ASC',
+  },
+  bai_luyen_viet: {
+    pk: 'id',
+    cols: ['lop_id', 'tuan_so', 'ten_bai', 'mo_ta', 'thu_tu'],
+    orderBy: 'lop_id ASC, thu_tu ASC, id ASC',
+  },
+  bai_tap_ky_nang: {
+    pk: 'id',
+    cols: ['bai_hoc_id', 'ky_nang_id', 'tu_tv', 'goi_y', 'am_thanh', 'hinh_anh', 'thu_tu'],
+    orderBy: 'bai_hoc_id ASC, ky_nang_id ASC, thu_tu ASC, id ASC',
+  },
+  baihoc_chude_phan3: {
+    pk: 'id',
+    cols: ['bai_hoc_id', 'loai_phan', 'ky_nang_id', 'tieu_de_vn', 'tieu_de_en', 'noi_dung_chinh', 'noi_dung_phu', 'bai_kiem_tra', 'am_thanh_mau', 'thu_tu', 'trang_thai'],
+    json: ['noi_dung_chinh', 'noi_dung_phu', 'bai_kiem_tra'],
+    orderBy: 'bai_hoc_id ASC, thu_tu ASC, id ASC',
+  },
+  baihoc_phatam_phan2: {
+    pk: 'id',
+    cols: ['bai_hoc_id', 'loai_phan', 'ky_nang_id', 'tieu_de_vn', 'tieu_de_en', 'noi_dung_chinh', 'noi_dung_phu', 'bai_kiem_tra', 'am_thanh_mau', 'thu_tu', 'trang_thai'],
+    json: ['noi_dung_chinh', 'noi_dung_phu', 'bai_kiem_tra'],
+    orderBy: 'bai_hoc_id ASC, thu_tu ASC, id ASC',
+  },
+  cau_hoi_bai_doc: {
+    pk: 'id',
+    cols: ['bai_doc_id', 'so_cau', 'noi_dung_cau', 'dap_an', 'am_thanh_cau', 'am_thanh_dap', 'ma_key_cau', 'ma_key_dap'],
+    orderBy: 'bai_doc_id ASC, so_cau ASC, id ASC',
+  },
+  cau_hoi_nn: {
+    pk: 'id',
+    cols: ['bai_hoc_id', 'dang_bai', 'phan_loai_phu', 'de_bai', 'chu_thich', 'du_lieu_phuong_an', 'dap_an_chuan', 'am_thanh', 'hinh_anh', 'hien_thi', 'thu_tu', 'created_at'],
+    json: ['du_lieu_phuong_an'],
+    notNullJson: ['du_lieu_phuong_an'],
+    autoTs: ['created_at'],
+    orderBy: 'bai_hoc_id ASC, thu_tu ASC, id ASC',
+  },
+  chu_am_van: {
+    pk: 'id',
+    cols: ['bai_hoc_id', 'noi_dung', 'cach_doc', 'cach_doc_danh_van', 'kieu_hien_thi', 'hinh_minh_hoa', 'la_chu_cai', 'thanh_dieu', 'thu_tu'],
+    orderBy: 'bai_hoc_id ASC, thu_tu ASC, id ASC',
+  },
+  chu_de: {
+    pk: 'id',
+    cols: ['lop_id', 'so_chu_de', 'ten_chu_de', 'hinh_anh', 'thu_tu'],
+    orderBy: 'lop_id ASC, thu_tu ASC, id ASC',
+  },
+  chu_luyen_viet: {
+    pk: 'id',
+    cols: ['bai_luyen_id', 'ma_key', 'nhan_hien_thi', 'duong_dan_video', 'thu_tu'],
+    orderBy: 'bai_luyen_id ASC, thu_tu ASC, id ASC',
+  },
+  chuong_trinh: {
+    pk: 'id_chuong_trinh',
+    cols: ['ten_chuong_trinh', 'doi_tuong', 'lop', 'mo_ta', 'anh_bia', 'thu_tu', 'trang_thai'],
+    orderBy: 'thu_tu ASC, id_chuong_trinh ASC',
+  },
+  doan_van: {
+    pk: 'id',
+    cols: ['bai_doc_id', 'so_doan', 'noi_dung', 'ghi_chu'],
+    orderBy: 'bai_doc_id ASC, so_doan ASC, id ASC',
+  },
+  ket_qua_chinh_ta: {
+    pk: 'id',
+    cols: ['nguoi_dung_id', 'bai_tap_id', 'dap_an_nguoi_dung', 'dung_sai', 'ngay_lam'],
+    autoTs: ['ngay_lam'],
+    orderBy: 'id DESC',
+  },
+  ket_qua_chinh_ta_hs: {
+    pk: 'id',
+    cols: ['nguoi_dung_id', 'bai_chinh_ta_id', 'lop_id', 'van_ban_ocr', 'duong_dan_anh_goc', 'duong_dan_anh_khoanh_loi', 'tong_tu_sai', 'chi_tiet_loi', 'diem_so', 'ngay_nop'],
+    json: ['chi_tiet_loi'],
+    autoTs: ['ngay_nop'],
+    orderBy: 'id DESC',
+  },
+  khao_sat_nguoi_nuoc_ngoai: {
+    pk: 'id',
+    cols: ['nguoi_dung_id', 'do_tuoi', 'ngon_ngu_me', 'ngon_ngu_khac', 'trinh_do_tv', 'ly_do_hoc', 'muc_tieu', 'thoi_gian_luyen', 'phong_cach_hoc', 'ngay_khao_sat'],
+    autoTs: ['ngay_khao_sat'],
+    orderBy: 'id DESC',
+  },
+  ky_nang: {
+    pk: 'id_ky_nang',
+    cols: ['ma_ky_nang', 'ten_ky_nang', 'mo_ta', 'icon', 'lop', 'url_link'],
+    orderBy: 'id_ky_nang ASC',
+  },
+  ky_nang_nn: {
+    pk: 'id',
+    cols: ['parent_id', 'ky_hieu', 'ma_ky_nang', 'ten_ky_nang_vn', 'ten_ky_nang_en', 'icon', 'thu_tu', 'trang_thai'],
+    orderBy: 'id ASC',
+  },
+  lop_hoc: {
+    pk: 'id',
+    cols: ['ten_lop'],
+    orderBy: 'id ASC',
+  },
+  mau_nhan_dien: {
+    pk: 'id',
+    cols: ['loai_mau', 'ten_tv', 'vung_mien_id', 'ten_en', 'tu_khoa_nhan', 'am_thanh_tv', 'am_thanh_en', 'hinh_anh_chuan', 'dung_cho_lop', 'chu_am_id'],
+    orderBy: 'id DESC',
+  },
+  nguoi_dung: {
+    pk: 'id_nguoi_dung',
+    cols: ['ten_dangnhap', 'mat_khau', 'email', 'ho_ten', 'so_dien_thoai', 'anh_dai_dien', 'vung_mien', 'nguon_dang_nhap', 'social_id', 'trang_thai', 'ngay_tao', 'ngay_cap_nhat'],
+    autoTs: ['ngay_tao', 'ngay_cap_nhat'],
+    orderBy: 'id_nguoi_dung DESC',
+  },
+  nguoi_dung_vai_tro: {
+    pk: 'id',
+    cols: ['nguoi_dung_id', 'vai_tro_id', 'ngay_chon'],
+    autoTs: ['ngay_chon'],
+    orderBy: 'id DESC',
+  },
+  nhan_dien_hinh_anh: {
+    pk: 'id',
+    cols: ['nguoi_dung_id', 'loai_doi_tuong', 'duong_dan_anh', 'doi_tuong_nhan', 'ten_tv', 'ten_en', 'do_tin_cay', 'am_thanh_tv', 'am_thanh_en', 'chu_viet_tv', 'hinh_anh_minh_hoa', 'trang_thai', 'ngay_tao'],
+    autoTs: ['ngay_tao'],
+    orderBy: 'id DESC',
+  },
+  phan_bai_nn: {
+    pk: 'id',
+    cols: ['bai_hoc_id', 'so_phan', 'ten_phan_vn', 'ten_phan_en', 'noi_dung'],
+    orderBy: 'bai_hoc_id ASC, so_phan ASC, id ASC',
+  },
+  phan_hoc: {
+    pk: 'id',
+    cols: ['lop_id', 'so_phan', 'ten_phan', 'mo_ta'],
+    orderBy: 'lop_id ASC, so_phan ASC, id ASC',
+  },
+  phien_dang_nhap: {
+    pk: 'id',
+    cols: ['nguoi_dung_id', 'token', 'thiet_bi', 'he_dieu_hanh', 'dia_chi_ip', 'ngay_tao', 'ngay_het_han', 'con_hoat_dong'],
+    autoTs: ['ngay_tao'],
+    orderBy: 'id DESC',
+  },
+  tien_trinh_hoc_sinh: {
+    pk: 'id',
+    cols: ['nguoi_dung_id', 'lop_id', 'loai_bai', 'bai_doc_id', 'bai_lop1_p1_id', 'bai_luyen_id', 'trang_thai', 'che_do_hoc', 'ngay_cap_nhat'],
+    autoTs: ['ngay_cap_nhat'],
+    orderBy: 'id DESC',
+  },
+  tien_trinh_nguoi_nuoc_ngoai: {
+    pk: 'id',
+    cols: ['nguoi_dung_id', 'bai_hoc_id', 'ky_nang_id', 'trang_thai', 'diem_so', 'so_lan_luyen', 'ngay_bat_dau', 'ngay_hoan_thanh'],
+    orderBy: 'id DESC',
+  },
+  tu_kho: {
+    pk: 'id',
+    cols: ['bai_doc_id', 'tu', 'vung_mien_id', 'giai_thich', 'am_thanh', 'ma_key', 'thu_tu'],
+    orderBy: 'bai_doc_id ASC, thu_tu ASC, id ASC',
+  },
+  tu_vung: {
+    pk: 'id',
+    cols: ['bai_hoc_id', 'tu_tv', 'vung_mien_id', 'loai_tu', 'nghia_en', 'am_thanh', 'hinh_anh', 'vi_du', 'thu_tu'],
+    orderBy: 'bai_hoc_id ASC, thu_tu ASC, id ASC',
+  },
+  tu_vung_vung_mien: {
+    pk: 'id',
+    cols: ['danh_muc', 'tu_mien_bac', 'tu_mien_trung', 'tu_mien_nam', 'tu_dong_nghia_khac', 'ghi_chu_ngu_canh'],
+    orderBy: 'id ASC',
+  },
+  tuan_hoc_lop1: {
+    pk: 'id',
+    cols: ['so_tuan', 'ten_tuan', 'hinh_anh', 'thu_tu'],
+    orderBy: 'thu_tu ASC, id ASC',
+  },
+  vai_tro: {
+    pk: 'id',
+    cols: ['ma', 'ten_vn', 'ten_en', 'icon'],
+    orderBy: 'id ASC',
+  },
+  yeu_cau_ocr: {
+    pk: 'id',
+    cols: ['nguoi_dung_id', 'loai_doi_tuong', 'duong_dan_anh', 'ten_file_goc', 'kich_thuoc_anh', 'van_ban_nhan', 'do_chinh_xac', 'ngon_ngu_nhan', 'am_thanh_tts', 'trang_thai', 'thong_bao_loi', 'ngay_tao', 'ngay_hoan_thanh'],
+    autoTs: ['ngay_tao'],
+    orderBy: 'id DESC',
+  },
+};
+
+function sanitizeSqlValue(col, rawVal, cfg) {
+  const isJsonCol = (cfg.json || []).includes(col);
+  const isNotNullJson = (cfg.notNullJson || []).includes(col);
+
+  if (isJsonCol) {
+    if (rawVal === undefined || rawVal === null || String(rawVal).trim() === '') {
+      return isNotNullJson ? '{}' : null;
+    }
+    if (typeof rawVal === 'object') {
+      return JSON.stringify(rawVal);
+    }
+    const trimmed = String(rawVal).trim();
+    try {
+      const parsed = JSON.parse(trimmed);
+      return JSON.stringify(parsed);
+    } catch {
+      return JSON.stringify({ noi_dung: trimmed });
+    }
+  }
+
+  if (rawVal === undefined || rawVal === null || rawVal === '') {
+    return null;
+  }
+
+  // Chuẩn hóa chuỗi ISO datetime (2026-11-06T16:26:57.000Z) sang chuẩn MySQL DATETIME
+  if (typeof rawVal === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(rawVal)) {
+    const dt = new Date(rawVal);
+    if (!Number.isNaN(dt.getTime())) {
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}`;
+    }
+  }
+
+  return rawVal;
+}
+
+function normalizeRowJson(row, cfg) {
+  if (!row || !cfg.json) return row;
+  const copy = { ...row };
+  cfg.json.forEach((col) => {
+    if (typeof copy[col] === 'string') {
+      try {
+        copy[col] = JSON.parse(copy[col]);
+      } catch {
+        // giữ nguyên nếu không parse được
+      }
+    }
+  });
+  return copy;
+}
+
+// GET danh sách bản ghi của bảng SQL (hỗ trợ filter theo query params)
+app.get('/api/sql/:table', (req, res) => {
+  const table = req.params.table;
+  const cfg = SQL_TABLES_CONFIG[table];
+  if (!cfg) {
+    return res.status(404).json({ error: `Bảng '${table}' không tồn tại trong cấu hình hệ thống` });
+  }
+
+  const allowedFilterCols = [cfg.pk, ...cfg.cols];
+  const conditions = [];
+  const params = [];
+
+  Object.keys(req.query).forEach((k) => {
+    if (allowedFilterCols.includes(k) && req.query[k] !== '' && req.query[k] !== undefined) {
+      conditions.push(`\`${k}\` = ?`);
+      params.push(req.query[k]);
+    }
+  });
+
+  let sql = `SELECT * FROM \`${table}\``;
+  if (conditions.length > 0) {
+    sql += ` WHERE ${conditions.join(' AND ')}`;
+  }
+  if (cfg.orderBy) {
+    sql += ` ORDER BY ${cfg.orderBy}`;
+  }
+
+  db.query(sql, params, (err, results) => {
+    if (err) {
+      console.error(`Lỗi GET /api/sql/${table}:`, err.message);
+      return res.status(500).json({ error: err.message });
+    }
+    res.json((results || []).map((r) => normalizeRowJson(r, cfg)));
+  });
+});
+
+// GET chi tiết 1 bản ghi theo khóa chính
+app.get('/api/sql/:table/:id', (req, res) => {
+  const table = req.params.table;
+  const cfg = SQL_TABLES_CONFIG[table];
+  if (!cfg) {
+    return res.status(404).json({ error: `Bảng '${table}' không tồn tại` });
+  }
+
+  const sql = `SELECT * FROM \`${table}\` WHERE \`${cfg.pk}\` = ? LIMIT 1`;
+  db.query(sql, [req.params.id], (err, results) => {
+    if (err) return res.status(500).json({ error: err.message });
+    if (!results || results.length === 0) {
+      return res.status(404).json({ error: 'Không tìm thấy bản ghi' });
+    }
+    res.json(normalizeRowJson(results[0], cfg));
+  });
+});
+
+// POST thêm mới bản ghi vào bảng SQL
+app.post('/api/sql/:table', (req, res) => {
+  const table = req.params.table;
+  const cfg = SQL_TABLES_CONFIG[table];
+  if (!cfg) {
+    return res.status(404).json({ error: `Bảng '${table}' không tồn tại` });
+  }
+
+  const insertCols = [];
+  const insertVals = [];
+
+  // Nếu người dùng truyền rõ khóa chính (tùy chọn)
+  if (req.body[cfg.pk] !== undefined && req.body[cfg.pk] !== null && req.body[cfg.pk] !== '') {
+    insertCols.push(`\`${cfg.pk}\``);
+    insertVals.push(req.body[cfg.pk]);
+  }
+
+  cfg.cols.forEach((col) => {
+    const isAutoTs = (cfg.autoTs || []).includes(col);
+    const raw = req.body[col];
+    // Bỏ qua cột auto-timestamp nếu để trống để MySQL tự gán CURRENT_TIMESTAMP
+    if (isAutoTs && (raw === undefined || raw === null || raw === '')) {
+      return;
+    }
+    // Bỏ qua cột không gửi lên (để MySQL dùng DEFAULT của bảng) trừ cột JSON NOT NULL
+    if (raw === undefined && !(cfg.notNullJson || []).includes(col)) {
+      return;
+    }
+    const sanitized = sanitizeSqlValue(col, raw, cfg);
+    if (sanitized === null && !(cfg.notNullJson || []).includes(col) && raw === undefined) {
+      return;
+    }
+    insertCols.push(`\`${col}\``);
+    insertVals.push(sanitized);
+  });
+
+  if (insertCols.length === 0) {
+    return res.status(400).json({ error: 'Không có dữ liệu hợp lệ để thêm mới' });
+  }
+
+  const placeholders = insertCols.map(() => '?').join(', ');
+  const sql = `INSERT INTO \`${table}\` (${insertCols.join(', ')}) VALUES (${placeholders})`;
+
+  db.query(sql, insertVals, (err, result) => {
+    if (err) {
+      console.error(`Lỗi POST /api/sql/${table}:`, err.message);
+      return res.status(500).json({ error: err.message });
+    }
+    res.status(201).json({
+      message: 'Thêm mới thành công!',
+      id: req.body[cfg.pk] || result.insertId,
+    });
+  });
+});
+
+// PUT cập nhật bản ghi theo khóa chính
+app.put('/api/sql/:table/:id', (req, res) => {
+  const table = req.params.table;
+  const cfg = SQL_TABLES_CONFIG[table];
+  if (!cfg) {
+    return res.status(404).json({ error: `Bảng '${table}' không tồn tại` });
+  }
+
+  const setClauses = [];
+  const params = [];
+
+  cfg.cols.forEach((col) => {
+    if (Object.prototype.hasOwnProperty.call(req.body, col)) {
+      const isAutoTs = (cfg.autoTs || []).includes(col);
+      if (isAutoTs && (req.body[col] === '' || req.body[col] === null)) {
+        return;
+      }
+      setClauses.push(`\`${col}\` = ?`);
+      params.push(sanitizeSqlValue(col, req.body[col], cfg));
+    }
+  });
+
+  if (setClauses.length === 0) {
+    return res.status(400).json({ error: 'Không có trường dữ liệu nào để cập nhật' });
+  }
+
+  params.push(req.params.id);
+  const sql = `UPDATE \`${table}\` SET ${setClauses.join(', ')} WHERE \`${cfg.pk}\` = ?`;
+
+  db.query(sql, params, (err, result) => {
+    if (err) {
+      console.error(`Lỗi PUT /api/sql/${table}/${req.params.id}:`, err.message);
+      return res.status(500).json({ error: err.message });
+    }
+    res.json({ message: 'Cập nhật thành công!', affectedRows: result.affectedRows });
+  });
+});
+
+// DELETE xóa bản ghi theo khóa chính
+app.delete('/api/sql/:table/:id', (req, res) => {
+  const table = req.params.table;
+  const cfg = SQL_TABLES_CONFIG[table];
+  if (!cfg) {
+    return res.status(404).json({ error: `Bảng '${table}' không tồn tại` });
+  }
+
+  const sql = `DELETE FROM \`${table}\` WHERE \`${cfg.pk}\` = ?`;
+  db.query(sql, [req.params.id], (err, result) => {
+    if (err) {
+      console.error(`Lỗi DELETE /api/sql/${table}/${req.params.id}:`, err.message);
+      return res.status(500).json({ error: err.message });
+    }
+    res.json({ message: 'Xóa bản ghi thành công!', affectedRows: result.affectedRows });
+  });
+});
 
 // ============================================================
 // Khởi chạy server tại cổng 5000

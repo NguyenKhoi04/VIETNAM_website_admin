@@ -34,6 +34,44 @@ import DanhSachChuDeP3  from "./nguoi_nuoc_ngoai/danh-sach-chu-de-p3";
 import QuanLyChuongTrinhNN from "./nguoi_nuoc_ngoai/chuong_trinh_nn/QuanLyChuongTrinhNN";
 import PhanBaiNN from "./nguoi_nuoc_ngoai/phan-bai-nn";
 
+// ── Các trang bảng SQL mới: Hệ thống, Danh mục & AI/OCR ──
+import NguoiDungVaiTroPage from "./he_thong/NguoiDungVaiTroPage";
+import PhienDangNhapPage from "./he_thong/PhienDangNhapPage";
+import LopHocPage from "./he_thong/LopHocPage";
+import ChuongTrinhPage from "./he_thong/ChuongTrinhPage";
+import KyNangPage from "./he_thong/KyNangPage";
+import TuVungVungMienPage from "./he_thong/TuVungVungMienPage";
+import AmThanhTtsPage from "./he_thong/AmThanhTtsPage";
+import MauNhanDienPage from "./he_thong/MauNhanDienPage";
+import NhanDienHinhAnhPage from "./he_thong/NhanDienHinhAnhPage";
+import YeuCauOcrPage from "./he_thong/YeuCauOcrPage";
+
+// ── Các trang bảng SQL mới: Học sinh tiểu học ──
+import PhanHocPage from "./tieu_hoc/PhanHocPage";
+import ChuDePage from "./tieu_hoc/ChuDePage";
+import AmThanhChuAmPage from "./tieu_hoc/AmThanhChuAmPage";
+import DoanVanPage from "./tieu_hoc/DoanVanPage";
+import AmThanhBaiDocPage from "./tieu_hoc/AmThanhBaiDocPage";
+import TuKhoPage from "./tieu_hoc/TuKhoPage";
+import CauHoiBaiDocPage from "./tieu_hoc/CauHoiBaiDocPage";
+import BaiLuyenVietPage from "./tieu_hoc/BaiLuyenVietPage";
+import ChuLuyenVietPage from "./tieu_hoc/ChuLuyenVietPage";
+import BaiChinhTaHsPage from "./tieu_hoc/BaiChinhTaHsPage";
+import KetQuaChinhTaHsPage from "./tieu_hoc/KetQuaChinhTaHsPage";
+import TienTrinhHocSinhPage from "./tieu_hoc/TienTrinhHocSinhPage";
+
+// ── Các trang bảng SQL trực tiếp: Người nước ngoài ──
+import CauHoiNnSqlPage from "./nguoi_nuoc_ngoai/CauHoiNnSqlPage";
+import BaiHocNnSqlPage from "./nguoi_nuoc_ngoai/BaiHocNnSqlPage";
+import KyNangNnPage from "./nguoi_nuoc_ngoai/KyNangNnPage";
+import BaiHocPhatAmPhan2Page from "./nguoi_nuoc_ngoai/BaiHocPhatAmPhan2Page";
+import BaiHocChuDePhan3Page from "./nguoi_nuoc_ngoai/BaiHocChuDePhan3Page";
+import BaiTapKyNangPage from "./nguoi_nuoc_ngoai/BaiTapKyNangPage";
+import TuVungSqlPage from "./nguoi_nuoc_ngoai/TuVungSqlPage";
+import KetQuaChinhTaNnPage from "./nguoi_nuoc_ngoai/KetQuaChinhTaNnPage";
+import TienTrinhNguoiNuocNgoaiPage from "./nguoi_nuoc_ngoai/TienTrinhNguoiNuocNgoaiPage";
+import KhaoSatNguoiNuocNgoaiPage from "./nguoi_nuoc_ngoai/KhaoSatNguoiNuocNgoaiPage";
+
 export default function TrangChu() {
   const navigate = useNavigate();
   const { pageId } = useParams<{ pageId?: string }>();
@@ -206,6 +244,88 @@ export default function TrangChu() {
 
         case "chu_am_van":
         return <ChuAmVanLop1List />;
+
+      // ── Hệ thống, Danh mục & AI/OCR (SQL trực tiếp) ──
+      case "nguoi-dung-vai-tro":
+        return <NguoiDungVaiTroPage />;
+      case "phien-dang-nhap":
+        return <PhienDangNhapPage />;
+      case "lop-hoc":
+        return <LopHocPage />;
+      case "chuong-trinh":
+        return <ChuongTrinhPage />;
+      case "ky-nang-he-thong":
+        return <KyNangPage />;
+      case "tu-vung-vung-mien":
+        return <TuVungVungMienPage />;
+      case "am-thanh-tts":
+        return <AmThanhTtsPage />;
+      case "mau-nhan-dien":
+        return <MauNhanDienPage />;
+      case "nhan-dien-hinh-anh":
+        return <NhanDienHinhAnhPage />;
+      case "yeu-cau-ocr":
+        return <YeuCauOcrPage />;
+
+      // ── Học sinh tiểu học (SQL trực tiếp) ──
+      case "phan-hoc":
+        return <PhanHocPage />;
+      case "chu-de":
+        return <ChuDePage />;
+      case "am-thanh-chu-am":
+        return <AmThanhChuAmPage />;
+      case "doan-van":
+        return <DoanVanPage />;
+      case "am-thanh-bai-doc":
+        return <AmThanhBaiDocPage />;
+      case "tu-kho":
+        return <TuKhoPage />;
+      case "cau-hoi-bai-doc":
+        return <CauHoiBaiDocPage />;
+      case "luyen-viet-bai":
+        return <BaiLuyenVietPage />;
+      case "luyen-viet-chu":
+        return <ChuLuyenVietPage />;
+      case "bai-chinh-ta-hs":
+      case "chinh-ta-nghe":
+      case "chinh-ta-nho":
+        return <BaiChinhTaHsPage />;
+      case "ket-qua-chinh-ta-hs":
+        return <KetQuaChinhTaHsPage />;
+      case "tien-trinh-hoc-sinh":
+      case "on-tap-ky-nang":
+        return <TienTrinhHocSinhPage />;
+
+      // ── Bảng SQL trực tiếp Người nước ngoài ──
+      case "sql-cau-hoi-nn":
+      case "cau_hoi_nn":
+        return <CauHoiNnSqlPage />;
+      case "sql-bai-hoc-nn":
+      case "bai_hoc_nn":
+        return <BaiHocNnSqlPage />;
+      case "sql-ky-nang-nn":
+      case "ky_nang_nn":
+        return <KyNangNnPage />;
+      case "sql-baihoc-phatam-p2":
+      case "baihoc_phatam_phan2":
+        return <BaiHocPhatAmPhan2Page />;
+      case "sql-baihoc-chude-p3":
+      case "baihoc_chude_phan3":
+        return <BaiHocChuDePhan3Page />;
+      case "sql-bai-tap-ky-nang":
+      case "bai_tap_ky_nang":
+        return <BaiTapKyNangPage />;
+      case "sql-tu-vung":
+        return <TuVungSqlPage />;
+      case "sql-ket-qua-chinh-ta":
+      case "ket_qua_chinh_ta":
+        return <KetQuaChinhTaNnPage />;
+      case "sql-tien-trinh-nn":
+      case "tien_trinh_nguoi_nuoc_ngoai":
+        return <TienTrinhNguoiNuocNgoaiPage />;
+      case "sql-khao-sat-nn":
+      case "khao_sat_nguoi_nuoc_ngoai":
+        return <KhaoSatNguoiNuocNgoaiPage />;
 
       // ── Người nước ngoài ──────────────────────────
       case "nnn-tong-quan":
@@ -515,17 +635,46 @@ export default function TrangChu() {
 
 // ===== Dashboard =====
 function Dashboard() {
+  const [liveCounts, setLiveCounts] = useState<Record<string, number> | null>(null);
+
+  useEffect(() => {
+    fetch(API_ENDPOINTS.DASHBOARD_STATS)
+      .then((r) => r.json())
+      .then((d) => {
+        if (d && typeof d === "object" && !d.error) {
+          setLiveCounts(d);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const statsToShow = liveCounts
+    ? [
+        { icon: "👥", value: String(liveCounts.nguoi_dung ?? 0), label: "Người dùng (nguoi_dung)" },
+        { icon: "📖", value: String(liveCounts.bai_doc ?? 0), label: "Bài đọc TH (bai_doc)" },
+        { icon: "🌏", value: String(liveCounts.bai_hoc_nn ?? 0), label: "Bài học NN (bai_hoc_nn)" },
+        { icon: "🔤", value: String(liveCounts.tu_vung ?? 0), label: "Từ vựng (tu_vung)" },
+        { icon: "📝", value: String(liveCounts.cau_hoi_nn ?? 0), label: "Câu hỏi NN (cau_hoi_nn)" },
+        { icon: "🗺️", value: String(liveCounts.tu_vung_vung_mien ?? 0), label: "Từ vựng vùng miền" },
+      ]
+    : dashboardStats || [];
+
   return (
     <div>
       <div className="welcome-section">
         <h1 className="welcome-title">🇻🇳 Tổng quan hệ thống</h1>
         <p className="welcome-sub">
-          Chào mừng đến với Vietnam Language Learning Admin
+          Chào mừng đến với Vietnam Language Learning Admin{" "}
+          {liveCounts && (
+            <span style={{ color: "#15803d", fontWeight: 700, marginLeft: 8 }}>
+              🟢 Đang đồng bộ trực tiếp MySQL (luyenviet_chinhta_vn_1thang10)
+            </span>
+          )}
         </p>
       </div>
 
       <div className="stats-grid">
-        {(dashboardStats || []).map((stat, i) => (
+        {statsToShow.map((stat, i) => (
           <div key={i} className="stat-card">
             <div className="stat-icon">{stat.icon}</div>
             <div className="stat-value">{stat.value}</div>

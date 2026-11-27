@@ -658,8 +658,24 @@ export default function BaiDocList() {
                   <td>{item.tuan_so ?? '—'}</td>
                   <td>{item.bai_so ?? '—'}</td>
                   <td className="bd-td-author">{item.tac_gia || '—'}</td>
-                  <td className="bd-td-content">
-                    {item.noi_dung_day_du?.slice(0, 50) || '—'}
+                  <td style={{ minWidth: 380 }}>
+                    <div
+                      style={{
+                        minHeight: 225,
+                        maxHeight: 340,
+                        overflowY: 'auto',
+                        padding: '12px 14px',
+                        background: '#f8fafc',
+                        border: '1px solid #cbd5e1',
+                        borderRadius: 10,
+                        whiteSpace: 'pre-wrap',
+                        wordBreak: 'break-word',
+                        lineHeight: 1.65,
+                        fontSize: 13.5,
+                      }}
+                    >
+                      {item.noi_dung_day_du || '—'}
+                    </div>
                   </td>
                   <td>{item.thu_tu}</td>
                   <td className="bd-td-actions">

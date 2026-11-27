@@ -63,7 +63,7 @@ export default function ExerciseAdminManager({
     }
   }, [defaultTab])
 
-  const dbLessonId = lessonId === 'p2b4' ? 4 : 9
+  const dbLessonId = lessonId === 'p2b4' ? 14 : 9
   const [loading, setLoading] = useState(false)
   const [dbStatus, setDbStatus] = useState<'connected' | 'syncing' | 'offline'>('offline')
 
@@ -292,6 +292,7 @@ export default function ExerciseAdminManager({
   // Form edit state
   const [editForm, setEditForm] = useState({
     prompt: '',
+    optionsJson: '',
     answer: '',
     explain: '',
   })
@@ -464,6 +465,7 @@ export default function ExerciseAdminManager({
     setSelectedQuestion(item)
     setEditForm({
       prompt: item.promptOrQuestion,
+      optionsJson: item.optionsOrData ? item.optionsOrData.split('  |  ').join('\n') : '',
       answer: item.correctAnswer,
       explain: item.hintOrExplain || '',
     })
@@ -602,7 +604,7 @@ export default function ExerciseAdminManager({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          bai_hoc_id: lessonId === 'p2b4' ? 4 : 5,
+          bai_hoc_id: dbLessonId,
           dang_bai: mappedDangBai,
           phan_loai_phu: createForm.group,
           de_bai: createForm.question || 'Câu hỏi bài tập mới',
@@ -871,9 +873,9 @@ export default function ExerciseAdminManager({
               <tr>
                 <th style={{ width: '60px' }}>STT</th>
                 <th style={{ width: '130px' }}>Dạng bài</th>
-                <th style={{ minWidth: '260px' }}>Nội dung câu hỏi / Đề bài</th>
-                <th style={{ minWidth: '220px' }}>Dữ liệu / Phương án</th>
-                <th style={{ minWidth: '150px' }}>Đáp án chuẩn</th>
+                <th style={{ minWidth: '380px' }}>Nội dung câu hỏi / Đề bài (de_bai)</th>
+                <th style={{ minWidth: '400px' }}>Dữ liệu / Phương án (du_lieu_phuong_an)</th>
+                <th style={{ minWidth: '300px' }}>Đáp án chuẩn (dap_an_chuan)</th>
                 <th style={{ width: '100px', textAlign: 'center' }}>Hiển thị</th>
                 <th style={{ width: '110px', textAlign: 'center' }}>Thao tác</th>
               </tr>
@@ -910,34 +912,77 @@ export default function ExerciseAdminManager({
                       )}
                     </td>
 
-                    {/* 3. Nội dung câu hỏi */}
+                    {/* 3. Nội dung câu hỏi (Ô to rộng >= 10 dòng có xuống dòng) */}
                     <td>
-                      <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: '4px' }}>
-                        {item.promptOrQuestion}
+                      <div
+                        style={{
+                          minWidth: '360px',
+                          minHeight: '225px',
+                          padding: '12px 14px',
+                          background: '#f8fafc',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '10px',
+                          whiteSpace: 'pre-wrap',
+                          wordBreak: 'break-word',
+                          lineHeight: 1.65,
+                          fontSize: '13.5px',
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        <div style={{ fontWeight: 600, marginBottom: item.hintOrExplain ? '8px' : 0 }}>
+                          {item.promptOrQuestion}
+                        </div>
+                        {item.hintOrExplain && (
+                          <div style={{ fontSize: '12.5px', color: '#b45309', fontStyle: 'italic', marginTop: 6 }}>
+                            💡 Chú thích: {item.hintOrExplain}
+                          </div>
+                        )}
                       </div>
-                      {item.hintOrExplain && (
-                        <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                          💡 {item.hintOrExplain}
-                        </div>
-                      )}
                     </td>
 
-                    {/* 4. Dữ liệu / Các phương án */}
+                    {/* 4. Dữ liệu / Các phương án (Ô to rộng >= 10 dòng có xuống dòng) */}
                     <td>
-                      {item.optionsOrData ? (
-                        <div style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                          {item.optionsOrData}
-                        </div>
-                      ) : (
-                        <span style={{ fontSize: '11.5px', color: '#94a3b8' }}>— Không có —</span>
-                      )}
+                      <div
+                        style={{
+                          minWidth: '380px',
+                          minHeight: '225px',
+                          padding: '12px 14px',
+                          background: '#f0f9ff',
+                          border: '1px solid #bae6fd',
+                          borderRadius: '10px',
+                          whiteSpace: 'pre-wrap',
+                          wordBreak: 'break-word',
+                          lineHeight: 1.65,
+                          fontSize: '13px',
+                          color: '#0c4a6e',
+                        }}
+                      >
+                        {item.optionsOrData
+                          ? item.optionsOrData.split('  |  ').join('\n')
+                          : '— Không có —'}
+                      </div>
                     </td>
 
-                    {/* 5. Đáp án đúng */}
+                    {/* 5. Đáp án đúng (Ô to rộng >= 10 dòng có xuống dòng) */}
                     <td>
-                      <span className="nnn-answer-pill">
+                      <div
+                        style={{
+                          minWidth: '280px',
+                          minHeight: '225px',
+                          padding: '12px 14px',
+                          background: '#f0fdf4',
+                          border: '1px solid #bbf7d0',
+                          borderRadius: '10px',
+                          whiteSpace: 'pre-wrap',
+                          wordBreak: 'break-word',
+                          lineHeight: 1.65,
+                          fontSize: '13.5px',
+                          fontWeight: 700,
+                          color: '#14532d',
+                        }}
+                      >
                         ✓ {item.correctAnswer}
-                      </span>
+                      </div>
                     </td>
 
                     {/* 6. Toggle trạng thái */}
@@ -1068,7 +1113,7 @@ export default function ExerciseAdminManager({
       {/* ── MODAL: CHỈNH SỬA CÂU HỎI ── */}
       {editModalOpen && selectedQuestion && (
         <div className="nnn-modal-overlay" onClick={() => setEditModalOpen(false)}>
-          <div className="nnn-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 600 }}>
+          <div className="nnn-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 880, width: '95vw' }}>
             <div className="nnn-modal-header">
               <h3>✏️ Chỉnh sửa câu hỏi #{selectedQuestion.originalId}</h3>
               <button className="nnn-modal-close" onClick={() => setEditModalOpen(false)}>✕</button>
@@ -1085,29 +1130,44 @@ export default function ExerciseAdminManager({
               </div>
 
               <div className="nnn-form-row">
-                <label>Nội dung câu hỏi / Câu lệnh *</label>
+                <label>Nội dung câu hỏi / Đề bài (de_bai) *</label>
                 <textarea
                   className="nnn-input nnn-input-wide"
-                  rows={3}
+                  rows={10}
+                  style={{ minHeight: 225, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}
                   value={editForm.prompt}
                   onChange={e => setEditForm(prev => ({ ...prev, prompt: e.target.value }))}
                 />
               </div>
 
               <div className="nnn-form-row">
-                <label>Đáp án chính xác (Hệ thống chấm điểm) *</label>
-                <input
+                <label>Dữ liệu phương án (du_lieu_phuong_an)</label>
+                <textarea
                   className="nnn-input nnn-input-wide"
+                  rows={10}
+                  style={{ minHeight: 225, lineHeight: 1.65, whiteSpace: 'pre-wrap', fontFamily: 'Consolas, monospace' }}
+                  value={editForm.optionsJson}
+                  onChange={e => setEditForm(prev => ({ ...prev, optionsJson: e.target.value }))}
+                />
+              </div>
+
+              <div className="nnn-form-row">
+                <label>Đáp án chuẩn (dap_an_chuan) *</label>
+                <textarea
+                  className="nnn-input nnn-input-wide"
+                  rows={10}
+                  style={{ minHeight: 225, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}
                   value={editForm.answer}
                   onChange={e => setEditForm(prev => ({ ...prev, answer: e.target.value }))}
                 />
               </div>
 
               <div className="nnn-form-row">
-                <label>Giải thích đáp án / Gợi ý</label>
+                <label>Giải thích đáp án / Chú thích (chu_thich)</label>
                 <textarea
                   className="nnn-input nnn-input-wide"
-                  rows={2}
+                  rows={10}
+                  style={{ minHeight: 225, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}
                   value={editForm.explain}
                   onChange={e => setEditForm(prev => ({ ...prev, explain: e.target.value }))}
                 />
@@ -1124,7 +1184,7 @@ export default function ExerciseAdminManager({
       {/* ── MODAL: THÊM CÂU HỎI MỚI ── */}
       {createModalOpen && (
         <div className="nnn-modal-overlay" onClick={() => setCreateModalOpen(false)}>
-          <div className="nnn-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 620 }}>
+          <div className="nnn-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 880, width: '95vw' }}>
             <div className="nnn-modal-header">
               <h3>＋ Thêm câu hỏi mới vào {title}</h3>
               <button className="nnn-modal-close" onClick={() => setCreateModalOpen(false)}>✕</button>
@@ -1161,43 +1221,46 @@ export default function ExerciseAdminManager({
               )}
 
               <div className="nnn-form-row">
-                <label>Nội dung câu hỏi / Lời nhắc *</label>
+                <label>Nội dung câu hỏi / Đề bài (de_bai) *</label>
                 <textarea
                   className="nnn-input nnn-input-wide"
-                  rows={2}
+                  rows={10}
+                  style={{ minHeight: 225, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}
                   placeholder="Nhập nội dung câu hỏi hoặc câu văn có ___"
                   value={createForm.question}
                   onChange={e => setCreateForm(prev => ({ ...prev, question: e.target.value }))}
                 />
               </div>
 
-              {createForm.kindType === 'mcq' && (
-                <div className="nnn-form-row">
-                  <label>Danh sách các lựa chọn (Mỗi dòng một lựa chọn A. B. C. D.)</label>
-                  <textarea
-                    className="nnn-input nnn-input-wide"
-                    rows={4}
-                    value={createForm.optionsStr}
-                    onChange={e => setCreateForm(prev => ({ ...prev, optionsStr: e.target.value }))}
-                  />
-                </div>
-              )}
+              <div className="nnn-form-row">
+                <label>Danh sách phương án / Dữ liệu (du_lieu_phuong_an)</label>
+                <textarea
+                  className="nnn-input nnn-input-wide"
+                  rows={10}
+                  style={{ minHeight: 225, lineHeight: 1.65, whiteSpace: 'pre-wrap', fontFamily: 'Consolas, monospace' }}
+                  value={createForm.optionsStr}
+                  onChange={e => setCreateForm(prev => ({ ...prev, optionsStr: e.target.value }))}
+                />
+              </div>
 
               <div className="nnn-form-row">
-                <label>Đáp án chính xác *</label>
-                <input
+                <label>Đáp án chuẩn (dap_an_chuan) *</label>
+                <textarea
                   className="nnn-input nnn-input-wide"
-                  placeholder={createForm.kindType === 'mcq' ? 'vd: A' : 'vd: từ đúng cần điền'}
+                  rows={10}
+                  style={{ minHeight: 225, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}
+                  placeholder={createForm.kindType === 'mcq' ? 'vd: A' : 'vd: từ hoặc câu đáp án đúng'}
                   value={createForm.answer}
                   onChange={e => setCreateForm(prev => ({ ...prev, answer: e.target.value }))}
                 />
               </div>
 
               <div className="nnn-form-row">
-                <label>Gợi ý / Giải thích đáp án</label>
+                <label>Gợi ý / Giải thích đáp án (chu_thich)</label>
                 <textarea
                   className="nnn-input nnn-input-wide"
-                  rows={2}
+                  rows={10}
+                  style={{ minHeight: 225, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}
                   placeholder="Gợi ý thêm cho học viên khi làm bài"
                   value={createForm.explain}
                   onChange={e => setCreateForm(prev => ({ ...prev, explain: e.target.value }))}

@@ -1,9 +1,26 @@
 // src/config/apiConfig.ts
 
-const BASE_URL: string = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+function resolveBaseUrl(): string {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return 'http://localhost:5000';
+    }
+    if (import.meta.env.VITE_API_URL) {
+      return import.meta.env.VITE_API_URL;
+    }
+    return `${window.location.protocol}//${host}:5000`;
+  }
+  return import.meta.env.VITE_API_URL || 'http://localhost:5000';
+}
+
+const BASE_URL: string = resolveBaseUrl();
 
 export const API_ENDPOINTS = {
   GET_STATUS: `${BASE_URL}/api/status`,
+  DASHBOARD_STATS: `${BASE_URL}/api/dashboard-stats`,
+  SQL_TABLE: (table: string) => `${BASE_URL}/api/sql/${table}`,
+
   LOGIN: `${BASE_URL}/api/login`,
   REGISTER: `${BASE_URL}/api/register`,
   GET_ROLES: `${BASE_URL}/api/roles`,

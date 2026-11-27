@@ -365,15 +365,39 @@ export interface SidebarZone {
 }
 
 export const sidebarZones: SidebarZone[] = [
-  // ── CHUNG CHO TẤT CẢ PHÂN VÙNG ──────────────────────
+  // ── CHUNG CHO TẤT CẢ PHÂN VÙNG & HỆ THỐNG / AI ──────────────────────
   {
     zoneId: 'chung',
-    zoneLabel: 'Quản lý tài khoản và báo cáo',
+    zoneLabel: 'Tài khoản, Danh mục & AI',
     zoneIcon: '🎯',
     items: [
       { id: 'dashboard', label: 'Tổng quan', icon: '📊' },
-      { id: 'nguoi_dung', label: 'Người dùng', icon: '👥' },
-      { id: 'vaitro', label: 'Vai Trò', icon: '👥' },
+      { id: 'nguoi_dung', label: 'Người dùng (nguoi_dung)', icon: '👥' },
+      { id: 'vaitro', label: 'Vai trò (vai_tro)', icon: '🛡️' },
+      { id: 'nguoi-dung-vai-tro', label: 'Phân quyền (nguoi_dung_vai_tro)', icon: '🔐' },
+      { id: 'phien-dang-nhap', label: 'Phiên đăng nhập (phien_dang_nhap)', icon: '🔑' },
+      {
+        id: 'danh-muc-goc',
+        label: 'Danh mục gốc & Vùng miền',
+        icon: '🗂️',
+        children: [
+          { id: 'chuong-trinh', label: 'Chương trình học (chuong_trinh)', icon: '🎓' },
+          { id: 'lop-hoc', label: 'Lớp học (lop_hoc)', icon: '🏫' },
+          { id: 'ky-nang-he-thong', label: 'Kỹ năng chung (ky_nang)', icon: '🧭' },
+          { id: 'tu-vung-vung-mien', label: 'Từ vựng vùng miền (tu_vung_vung_mien)', icon: '🗺️' },
+        ],
+      },
+      {
+        id: 'ai-ocr-tts',
+        label: 'Thư viện TTS, AI & OCR',
+        icon: '🤖',
+        children: [
+          { id: 'am-thanh-tts', label: 'Âm thanh TTS (am_thanh_tts)', icon: '🔊' },
+          { id: 'mau-nhan-dien', label: 'Mẫu nhận diện AI (mau_nhan_dien)', icon: '🧠' },
+          { id: 'nhan-dien-hinh-anh', label: 'Nhận diện hình ảnh (nhan_dien_hinh_anh)', icon: '📷' },
+          { id: 'yeu-cau-ocr', label: 'Yêu cầu OCR (yeu_cau_ocr)', icon: '🔍' },
+        ],
+      },
     ],
   },
 
@@ -383,7 +407,15 @@ export const sidebarZones: SidebarZone[] = [
     zoneLabel: 'Học sinh tiểu học',
     zoneIcon: '🏫',
     items: [
-     
+      {
+        id: 'cau-truc-tieu-hoc',
+        label: 'Cấu trúc Phần học & Chủ đề',
+        icon: '📂',
+        children: [
+          { id: 'phan-hoc', label: 'Phần học theo lớp (phan_hoc)', icon: '📑' },
+          { id: 'chu-de', label: 'Chủ đề bài học (chu_de)', icon: '🏷️' },
+        ],
+      },
 
       // A. Tập đọc
       {
@@ -391,8 +423,7 @@ export const sidebarZones: SidebarZone[] = [
         label: 'A. Tập đọc',
         icon: '📖',
         children: [
-          // ── Danh sách & Thêm bài đọc (giữa A.Tập đọc và Phần 1) ──
-          { id: 'bai-doc-list', label: 'Danh sách bài đọc', icon: '📋' },
+          { id: 'bai-doc-list', label: 'Danh sách bài đọc (bai_doc)', icon: '📋' },
           { id: 'add-tap-doc',  label: 'Thêm bài tập đọc',  icon: '➕' },
 
           {
@@ -400,9 +431,10 @@ export const sidebarZones: SidebarZone[] = [
             label: 'Phần 1 – Đọc âm / từ / câu',
             icon: '🔤',
             children: [
-              { id: 'tuanhoc_lop1', label: 'Danh sách tuần học dành riêng cho lớp 1 HK1', icon: '📜' },
-              { id: 'baihoc_lop1', label: 'Danh sách bài học dành riêng cho lớp 1 HK1', icon: '📜' },
-              { id: 'chu_am_van', label: 'Danh sách Chữ/âm/vần và âm thanh bài đọc', icon: '🗣️' },
+              { id: 'tuanhoc_lop1', label: 'Tuần học Lớp 1 (tuan_hoc_lop1)', icon: '📜' },
+              { id: 'baihoc_lop1', label: 'Bài học Lớp 1 P1 (bai_hoc_lop1_phan1)', icon: '📜' },
+              { id: 'chu_am_van', label: 'Chữ / Âm / Vần (chu_am_van)', icon: '🗣️' },
+              { id: 'am-thanh-chu-am', label: 'Âm thanh Chữ / Âm (am_thanh_chu_am)', icon: '🔉' },
             ],
           },
           {
@@ -410,10 +442,10 @@ export const sidebarZones: SidebarZone[] = [
             label: 'Phần 2 – Đoạn văn',
             icon: '📄',
             children: [
-              { id: 'doan-van',          label: 'Đoạn văn',          icon: '🗒️' },
-              { id: 'am-thanh-bai-doc',  label: 'Âm thanh bài đọc', icon: '🔈' },
-              { id: 'tu-kho',            label: 'Từ khó',            icon: '📌' },
-              { id: 'cau-hoi-bai-doc',   label: 'Câu hỏi bài đọc',  icon: '❓' },
+              { id: 'doan-van',          label: 'Đoạn văn (doan_van)',          icon: '🗒️' },
+              { id: 'am-thanh-bai-doc',  label: 'Âm thanh bài đọc (am_thanh_bai_doc)', icon: '🔈' },
+              { id: 'tu-kho',            label: 'Từ khó (tu_kho)',            icon: '📌' },
+              { id: 'cau-hoi-bai-doc',   label: 'Câu hỏi bài đọc (cau_hoi_bai_doc)',  icon: '❓' },
             ],
           },
         ],
@@ -425,30 +457,30 @@ export const sidebarZones: SidebarZone[] = [
         label: 'B. Luyện viết',
         icon: '✏️',
         children: [
-          { id: 'luyen-viet-chu', label: 'Luyện viết chữ', icon: '🖊️' },
-          { id: 'luyen-viet-bai', label: 'Bài luyện viết', icon: '📓' },
+          { id: 'luyen-viet-bai', label: 'Bài luyện viết (bai_luyen_viet)', icon: '📓' },
+          { id: 'luyen-viet-chu', label: 'Chữ & Video viết (chu_luyen_viet)', icon: '🖊️' },
         ],
       },
 
       // C. Chính tả
       {
         id: 'chinh-ta',
-        label: 'C. Chính tả',
+        label: 'C. Chính tả Tiểu học',
         icon: '📜',
         children: [
-          { id: 'chinh-ta-nghe', label: 'Nghe – Viết',  icon: '🎧' },
-          { id: 'chinh-ta-nho', label: 'Nhớ – Viết',   icon: '🧠' },
+          { id: 'bai-chinh-ta-hs', label: 'Bài chính tả HS (bai_chinh_ta_hs)', icon: '🎧' },
+          { id: 'ket-qua-chinh-ta-hs', label: 'Kết quả chấm OCR (ket_qua_chinh_ta_hs)', icon: '🏅' },
         ],
       },
 
-      // D. Ôn tập
+      // D. Tiến trình & Ôn tập
       {
         id: 'on-tap',
-        label: 'D. Ôn tập',
+        label: 'D. Tiến trình & Ôn tập',
         icon: '🔄',
         children: [
-          { id: 'on-tap-ky-nang', label: 'Ôn tập kỹ năng', icon: '📚' },
-          { id: 'ket-qua',        label: 'Kết quả kiểm tra', icon: '🏆' },
+          { id: 'tien-trinh-hoc-sinh', label: 'Tiến trình học sinh (tien_trinh_hoc_sinh)', icon: '📈' },
+          { id: 'ket-qua', label: 'Kết quả kiểm tra', icon: '🏆' },
         ],
       },
     ],
@@ -461,9 +493,27 @@ export const sidebarZones: SidebarZone[] = [
     zoneIcon: '🌏',
     items: [
       { id: 'nnn-tong-quan', label: 'Tổng quan', icon: '📊' },
-
-      // ── Trung tâm chương trình học 3 Phần & Lộ trình Duolingo ──
       { id: 'nnn-chuong-trinh', label: 'Lộ trình học (3 Phần)', icon: '🎮' },
+
+      // ── Quản trị trực tiếp các bảng SQL Người nước ngoài ──
+      {
+        id: 'nnn-bang-sql',
+        label: 'Bảng dữ liệu SQL trực tiếp',
+        icon: '🗄️',
+        children: [
+          { id: 'sql-cau-hoi-nn', label: 'Ngân hàng câu hỏi (cau_hoi_nn)', icon: '📝' },
+          { id: 'sql-bai-hoc-nn', label: 'Bảng bài học NN (bai_hoc_nn)', icon: '📚' },
+          { id: 'sql-ky-nang-nn', label: 'Danh mục 6 kỹ năng (ky_nang_nn)', icon: '🎯' },
+          { id: 'sql-baihoc-phatam-p2', label: 'Nội dung Phát âm P2 (baihoc_phatam_phan2)', icon: '🗣️' },
+          { id: 'sql-baihoc-chude-p3', label: 'Nội dung Chủ đề P3 (baihoc_chude_phan3)', icon: '🌏' },
+          { id: 'nnn-phan-bai', label: 'Phần bài học (phan_bai_nn)', icon: '📑' },
+          { id: 'sql-bai-tap-ky-nang', label: 'Bài tập kỹ năng (bai_tap_ky_nang)', icon: '🎧' },
+          { id: 'sql-tu-vung', label: 'Bảng Từ vựng SQL (tu_vung)', icon: '📖' },
+          { id: 'sql-ket-qua-chinh-ta', label: 'KQ Chính tả NN (ket_qua_chinh_ta)', icon: '✍️' },
+          { id: 'sql-tien-trinh-nn', label: 'Tiến trình học NN (tien_trinh_nguoi_nuoc_ngoai)', icon: '🚀' },
+          { id: 'sql-khao-sat-nn', label: 'Khảo sát học viên (khao_sat_nguoi_nuoc_ngoai)', icon: '📋' },
+        ],
+      },
 
       // ── Phần 1: Ngữ âm và chữ viết ──
       {
@@ -483,10 +533,10 @@ export const sidebarZones: SidebarZone[] = [
         icon: '🗣️',
         children: [
           { id: 'nnn-p2-roadmap', label: 'Lộ trình Game Duolingo', icon: '🎮' },
-          { id: 'nnn-p2-danh-sach', label: 'Danh sách bài học (4 bài)', icon: '📋' },
+          { id: 'nnn-p2-danh-sach', label: 'Danh sách bài học (phat_am)', icon: '📋' },
           {
             id: 'nnn-phan2-bai4',
-            label: 'Bài 4: Bài tập tổng hợp (A1)',
+            label: 'Bài tập tổng hợp Phần 2 (P005)',
             icon: '📘',
             children: [
               { id: 'nnn-p2b4-full',         label: 'Tất cả câu hỏi',   icon: '📖' },
@@ -507,10 +557,10 @@ export const sidebarZones: SidebarZone[] = [
         icon: '🎯',
         children: [
           { id: 'nnn-p3-roadmap', label: 'Lộ trình Game Duolingo', icon: '🎮' },
-          { id: 'nnn-p3-danh-sach', label: 'Danh sách chủ đề (4 CĐ)', icon: '📑' },
+          { id: 'nnn-p3-danh-sach', label: 'Danh sách chủ đề (chu_de)', icon: '📑' },
           {
             id: 'nnn-phan3-bai5',
-            label: 'Bài 5: Bài tập tổng hợp (A2)',
+            label: 'Bài tập tổng hợp Phần 3 (C005)',
             icon: '📗',
             children: [
               { id: 'nnn-p3b5-full',         label: 'Tất cả câu hỏi',   icon: '📖' },
@@ -524,8 +574,7 @@ export const sidebarZones: SidebarZone[] = [
         ],
       },
 
-      // ── Quản lý nội dung ──
-      { id: 'nnn-phan-bai', label: 'Quản lý Phần bài học', icon: '📑' },
+      // ── Quản lý nội dung bổ trợ ──
       { id: 'nnn-tu-vung',  label: 'Quản lý Từ vựng',  icon: '🔤' },
       { id: 'nnn-ngu-phap', label: 'Quản lý Ngữ pháp', icon: '📋' },
       { id: 'nnn-ket-qua',  label: 'Kết quả học tập',  icon: '🏆' },

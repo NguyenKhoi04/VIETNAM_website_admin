@@ -3,8 +3,8 @@
 // Nút Thêm ở đầu bảng, icon Sửa (bút chì) & Xóa (thùng rác) tự vẽ SVG
 // ========================
 import { useState, useEffect } from 'react'
+import BASE_URL from '../../config/apiConfig'
 import './vaitro.css'
-import { useNavigate } from 'react-router-dom'
 
 // ── Types ──────────────────────────────────────────────────────────────
 interface VaiTro {
@@ -231,7 +231,7 @@ function ConfirmDelete({
 }
 
 // ── Main Component ──────────────────────────────────────────────────────
-const API_BASE = 'http://localhost:5000'
+const API_BASE = BASE_URL
 
 export default function VaiTro() {
   const [list, setList] = useState<VaiTro[]>([])
@@ -244,7 +244,6 @@ export default function VaiTro() {
   const [searchTerm, setSearchTerm] = useState('')
   const [deleteItem, setDeleteItem] = useState<VaiTro | null>(null)
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null)
-  const navigate = useNavigate()
 
   // Ẩn/hiện mật khẩu
   const [visiblePasswords, setVisiblePasswords] = useState<Record<number, boolean>>({})
@@ -435,7 +434,15 @@ export default function VaiTro() {
           <h1 className="roles-list-title">Danh sách Vai Trò</h1>
           <p className="roles-list-sub">Quản lý toàn bộ vai trò trong hệ thống</p>
         </div>
-        <button id="btn-them-roles" className="bd-btn-primary" onClick={() => {navigate("add-vaitro")}}> 
+        <button
+          id="btn-them-roles"
+          className="bd-btn-primary"
+          onClick={() => {
+            setModalMode('add')
+            setEditData({})
+            setShowModal(true)
+          }}
+        > 
           <svg
             width="16"
             height="16"
@@ -513,7 +520,11 @@ export default function VaiTro() {
                       <button
                         className="bd-btn-primary"
                         style={{ marginTop: 14 }}
-                        onClick={() => {navigate("add-vaitro")}}
+                        onClick={() => {
+                          setModalMode('add')
+                          setEditData({})
+                          setShowModal(true)
+                        }}
                       >
                         ➕ Thêm Vai Trò đầu tiên
                       </button>
