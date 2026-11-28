@@ -71,8 +71,14 @@ import TuVungSqlPage from "./nguoi_nuoc_ngoai/TuVungSqlPage";
 import KetQuaChinhTaNnPage from "./nguoi_nuoc_ngoai/KetQuaChinhTaNnPage";
 import TienTrinhNguoiNuocNgoaiPage from "./nguoi_nuoc_ngoai/TienTrinhNguoiNuocNgoaiPage";
 import KhaoSatNguoiNuocNgoaiPage from "./nguoi_nuoc_ngoai/KhaoSatNguoiNuocNgoaiPage";
+import { AdminSessionUser, clearAuthSession, getAuthSession } from "../utils/authSession";
 
-export default function TrangChu() {
+interface TrangChuProps {
+  sessionUser?: AdminSessionUser | null;
+  onLogoutSession?: () => void;
+}
+
+export default function TrangChu({ sessionUser, onLogoutSession }: TrangChuProps) {
   const navigate = useNavigate();
   const { pageId } = useParams<{ pageId?: string }>();
   const [searchParams] = useSearchParams();
@@ -90,26 +96,14 @@ export default function TrangChu() {
     }
   };
 
-  // Khởi tạo user là null để Header không bị crash
-  const [user, setUser] = useState<any>(null);
+  // Khởi tạo user từ phiên hiện tại (không dùng localStorage, không giới hạn thời gian làm việc)
+  const [user, setUser] = useState<AdminSessionUser | null>(() => sessionUser || getAuthSession());
   const [apiUsers, setApiUsers] = useState<User[]>([]);
   const [usersLoading, setUsersLoading] = useState(false);
 
-  // Đọc thông tin đăng nhập từ localStorage
   useEffect(() => {
-    const saved = localStorage.getItem("admin_user");
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed && !parsed.username && parsed.role) {
-          parsed.username = parsed.ten_dangnhap || parsed.role;
-        }
-        setUser(parsed);
-      } catch {
-        localStorage.removeItem("admin_user");
-      }
-    }
-  }, []);
+    setUser(sessionUser || getAuthSession());
+  }, [sessionUser]);
 
   // Fetch danh sách người dùng từ API khi chọn tab 'nguoi_dung'
   useEffect(() => {
@@ -123,7 +117,8 @@ export default function TrangChu() {
   }, [activeItem]);
 
   const handleLogout = () => {
-    localStorage.removeItem("admin_user");
+    clearAuthSession();
+    onLogoutSession?.();
     setUser(null);
     navigate("/dang-nhap", { replace: true });
   };

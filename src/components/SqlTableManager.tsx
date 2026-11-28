@@ -109,6 +109,24 @@ function formatCellText(val: any, isJson?: boolean): string {
   return String(val)
 }
 
+const EMPTY_FILTERS: SqlFilterDef[] = []
+const EMPTY_FIXED: Record<string, any> = {}
+
+async function parseJsonSafe(res: Response): Promise<any> {
+  const text = await res.text()
+  if (!text) return {}
+  try {
+    return JSON.parse(text)
+  } catch {
+    if (res.status === 404 && text.includes('Cannot ')) {
+      throw new Error(
+        'Backend cổng 5000 đang chạy code cũ chưa nạp route SQL mới. Vui lòng tắt terminal backend cũ và chạy lại: node backend/server.js'
+      )
+    }
+    throw new Error(`Phản hồi không phải JSON hợp lệ (HTTP ${res.status})`)
+  }
+}
+
 export default function SqlTableManager({
   tableName,
   title,
@@ -116,10 +134,25 @@ export default function SqlTableManager({
   description,
   primaryKey = 'id',
   columns,
-  filters = [],
+  filters,
   defaultPageSize = 10,
-  fixedValues = {},
+  fixedValues,
 }: SqlTableManagerProps) {
+  const filterList = filters ?? EMPTY_FILTERS
+  const fixedObj = fixedValues ?? EMPTY_FIXED
+  const fixedKey = JSON.stringify(fixedObj)
+
+  const fkTablesKey = (() => {
+    const s = new Set<string>()
+    columns.forEach(c => {
+      if (c.fk?.table) s.add(c.fk.table)
+    })
+    filterList.forEach(f => {
+      if (f.fk?.table) s.add(f.fk.table)
+    })
+    return Array.from(s).sort().join(',')
+  })()
+
   const [rows, setRows] = useState<Record<string, any>[]>([])
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string>('')
@@ -146,23 +179,19 @@ export default function SqlTableManager({
     setTimeout(() => setToast(null), 3200)
   }
 
-  // Tải dữ liệu các bảng khóa ngoại (FK) để hiển thị nhãn trực quan
+  // Tải dữ liệu các bảng khóa ngoại (FK) – chỉ chạy khi danh sách tên bảng FK thay đổi
   const fetchForeignTables = useCallback(async () => {
-    const fkTables = new Set<string>()
-    columns.forEach(c => {
-      if (c.fk?.table) fkTables.add(c.fk.table)
-    })
-    filters.forEach(f => {
-      if (f.fk?.table) fkTables.add(f.fk.table)
-    })
-    if (fkTables.size === 0) return
-
+    if (!fkTablesKey) {
+      setFkDataMap({})
+      return
+    }
+    const tblList = fkTablesKey.split(',').filter(Boolean)
     const entries: [string, Record<string, any>[]][] = await Promise.all(
-      Array.from(fkTables).map(async (tbl): Promise<[string, Record<string, any>[]]> => {
+      tblList.map(async (tbl): Promise<[string, Record<string, any>[]]> => {
         try {
           const res = await fetch(API_ENDPOINTS.SQL_TABLE(tbl))
           if (!res.ok) return [tbl, []]
-          const data = await res.json()
+          const data = await parseJsonSafe(res)
           return [tbl, Array.isArray(data) ? data : []]
         } catch {
           return [tbl, []]
@@ -174,46 +203,56 @@ export default function SqlTableManager({
       nextMap[tbl] = list
     })
     setFkDataMap(nextMap)
-  }, [columns, filters])
+  }, [fkTablesKey])
 
-  // Tải dữ liệu trực tiếp từ bảng SQL
+  // Tải dữ liệu trực tiếp từ bảng SQL – chỉ phụ thuộc vào tên bảng & fixedKey chuỗi nguyên thủy
   const fetchTableRows = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
       const url = new URL(API_ENDPOINTS.SQL_TABLE(tableName))
-      Object.entries(fixedValues).forEach(([k, v]) => {
+      const parsedFixed = JSON.parse(fixedKey) as Record<string, any>
+      Object.entries(parsedFixed).forEach(([k, v]) => {
         if (v !== undefined && v !== null && v !== '') {
           url.searchParams.set(k, String(v))
         }
       })
       const res = await fetch(url.toString())
-      const data = await res.json()
+      const data = await parseJsonSafe(res)
       if (!res.ok) {
         throw new Error(data?.error || `HTTP ${res.status}`)
       }
       setRows(Array.isArray(data) ? data : [])
     } catch (err: any) {
       setError(
-        `Không thể kết nối trực tiếp MySQL bảng "${tableName}": ${err?.message || 'Lỗi mạng'}. Hãy đảm bảo backend (node backend/server.js) đang chạy ở cổng 5000.`
+        err?.message ||
+          `Không thể kết nối trực tiếp MySQL bảng "${tableName}". Hãy đảm bảo backend (node backend/server.js) đang chạy ở cổng 5000.`
       )
       setRows([])
     } finally {
       setLoading(false)
     }
-  }, [tableName, JSON.stringify(fixedValues)])
+  }, [tableName, fixedKey])
 
+  // Reset bộ lọc khi chuyển sang bảng khác
   useEffect(() => {
     setSearch('')
     setFilterValues({})
     setPage(1)
-    fetchTableRows()
-    fetchForeignTables()
-  }, [fetchTableRows, fetchForeignTables])
+  }, [tableName, fixedKey])
 
   useEffect(() => {
+    fetchTableRows()
+  }, [fetchTableRows])
+
+  useEffect(() => {
+    fetchForeignTables()
+  }, [fetchForeignTables])
+
+  const filterValuesKey = JSON.stringify(filterValues)
+  useEffect(() => {
     setPage(1)
-  }, [search, filterValues, pageSize])
+  }, [search, filterValuesKey, pageSize])
 
   // Tra cứu nhãn FK
   const getFkLabel = useCallback(
@@ -255,7 +294,7 @@ export default function SqlTableManager({
 
   // Mở modal thêm mới
   const handleOpenAdd = () => {
-    const initial: Record<string, any> = { ...fixedValues }
+    const initial: Record<string, any> = { ...fixedObj }
     columns.forEach(col => {
       if (col.readOnly) return
       if (initial[col.key] !== undefined) return
@@ -297,7 +336,7 @@ export default function SqlTableManager({
         next[col.key] = v
       }
     })
-    return { ...next, ...fixedValues }
+    return { ...next, ...fixedObj }
   }
 
   const handleOpenEdit = (row: Record<string, any>) => {
@@ -323,7 +362,7 @@ export default function SqlTableManager({
         method: 'POST',
         body: fd,
       })
-      const data = await res.json()
+      const data = await parseJsonSafe(res)
       if (!res.ok) throw new Error(data?.error || 'Upload thất bại')
       setFormState(prev => ({ ...prev, [colKey]: data.url }))
       showToast('Đã tải file lên thành công!')
@@ -366,7 +405,7 @@ export default function SqlTableManager({
       }
     }
 
-    const payload: Record<string, any> = { ...fixedValues }
+    const payload: Record<string, any> = { ...fixedObj }
     columns.forEach(col => {
       if (col.readOnly) return
       const raw = formState[col.key]
@@ -393,7 +432,7 @@ export default function SqlTableManager({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
-      const data = await res.json()
+      const data = await parseJsonSafe(res)
       if (!res.ok) throw new Error(data?.error || 'Lỗi lưu dữ liệu SQL')
 
       showToast(isAdd ? 'Đã thêm bản ghi vào MySQL!' : 'Đã cập nhật bản ghi MySQL!')
@@ -414,7 +453,7 @@ export default function SqlTableManager({
       const res = await fetch(`${API_ENDPOINTS.SQL_TABLE(tableName)}/${pkVal}`, {
         method: 'DELETE',
       })
-      const data = await res.json()
+      const data = await parseJsonSafe(res)
       if (!res.ok) throw new Error(data?.error || 'Không thể xóa bản ghi')
       showToast(`Đã xóa bản ghi #${pkVal} khỏi bảng ${tableName}!`)
       setDeleteTarget(null)
@@ -539,7 +578,7 @@ export default function SqlTableManager({
 
   // Render trường nhập liệu trong Modal (Chi tiết / Thêm / Sửa)
   const renderFormField = (col: SqlColumnDef) => {
-    const isReadOnly = modalMode === 'detail' || !!col.readOnly || fixedValues[col.key] !== undefined
+    const isReadOnly = modalMode === 'detail' || !!col.readOnly || fixedObj[col.key] !== undefined
     const val = formState[col.key] ?? ''
     const isLong = col.longText || col.type === 'textarea' || col.type === 'json'
     const rowCount = Math.max(10, col.rows || 12)
@@ -721,7 +760,7 @@ export default function SqlTableManager({
           onChange={e => setSearch(e.target.value)}
         />
 
-        {filters.map(f => {
+        {filterList.map(f => {
           const fkRows = f.fk
             ? (fkDataMap[f.fk.table] || []).filter(r =>
                 f.fk?.filterRow ? f.fk.filterRow(r) : true
@@ -787,7 +826,7 @@ export default function SqlTableManager({
             <thead>
               <tr>
                 <th style={{ width: 76 }}>
-                  Khóa chính
+                  STT
                   <span className="sql-col-sub">{primaryKey}</span>
                 </th>
                 {columns.map(col => (
@@ -942,7 +981,7 @@ export default function SqlTableManager({
                 {modalMode !== 'add' && (
                   <div className="sql-form-field">
                     <label className="sql-form-label">
-                      Khóa chính
+                      STT
                       <span className="sql-form-col-code">{primaryKey}</span>
                     </label>
                     <input

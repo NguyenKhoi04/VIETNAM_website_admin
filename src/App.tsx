@@ -1,46 +1,62 @@
+import { useState } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import DangNhap from './pages/DangNhap'
 import TrangChu from './pages/TrangChu'
+import {
+  AdminSessionUser,
+  clearAuthSession,
+  getAuthSession,
+  saveAuthSession,
+} from './utils/authSession'
 
-// Kiểm tra xem đã đăng nhập chưa (có dữ liệu trong localStorage không)
-function isAuthenticated(): boolean {
-  const user = localStorage.getItem('admin_user')
-  if (!user) return false
-  try {
-    const parsed = JSON.parse(user)
-    return !!(parsed && parsed.name)
-  } catch {
-    return false
-  }
-}
-
-// Route bảo vệ: chưa đăng nhập → chuyển về /dang-nhap
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  return isAuthenticated() ? <>{children}</> : <Navigate to="/dang-nhap" replace />
+// Route bảo vệ: chưa đăng nhập trong phiên hiện tại → chuyển thẳng về /dang-nhap
+function ProtectedRoute({
+  user,
+  children,
+}: {
+  user: AdminSessionUser | null
+  children: React.ReactNode
+}) {
+  const activeUser = user || getAuthSession()
+  return activeUser ? <>{children}</> : <Navigate to="/dang-nhap" replace />
 }
 
 function App() {
-  const handleLogin = (user: { name: string; username: string }) => {
-    localStorage.setItem('admin_user', JSON.stringify(user))
+  const [authUser, setAuthUser] = useState<AdminSessionUser | null>(() => getAuthSession())
+
+  const handleLogin = (user: AdminSessionUser) => {
+    saveAuthSession(user)
+    setAuthUser(user)
+  }
+
+  const handleLogout = () => {
+    clearAuthSession()
+    setAuthUser(null)
   }
 
   return (
     <Routes>
-      <Route path="/dang-nhap" element={<DangNhap onLogin={handleLogin} />} />
-      <Route path="/login" element={<DangNhap onLogin={handleLogin} />} />
+      <Route
+        path="/dang-nhap"
+        element={<DangNhap onLogin={handleLogin} />}
+      />
+      <Route
+        path="/login"
+        element={<DangNhap onLogin={handleLogin} />}
+      />
       <Route
         path="/"
         element={
-          <ProtectedRoute>
-            <TrangChu />
+          <ProtectedRoute user={authUser}>
+            <TrangChu sessionUser={authUser} onLogoutSession={handleLogout} />
           </ProtectedRoute>
         }
       />
       <Route
         path="/:pageId"
         element={
-          <ProtectedRoute>
-            <TrangChu />
+          <ProtectedRoute user={authUser}>
+            <TrangChu sessionUser={authUser} onLogoutSession={handleLogout} />
           </ProtectedRoute>
         }
       />

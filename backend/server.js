@@ -52,6 +52,9 @@ app.post('/api/login', (req, res) => {
     }
 
     if (results.length > 0) {
+      if (results[0].trang_thai === 0) {
+        return res.status(403).json({ message: 'Tài khoản này hiện đang bị khóa!' });
+      }
       return res.status(200).json({
         message: 'Đăng nhập thành công!',
         user: {
