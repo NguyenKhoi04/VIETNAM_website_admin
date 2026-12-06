@@ -19,8 +19,8 @@ export default function KyNangNnPage() {
           key: 'trang_thai',
           label: 'Trạng thái',
           options: [
-            { value: 1, label: 'Đang hoạt động (1)' },
-            { value: 0, label: 'Tạm ẩn (0)' },
+            { value: 1, label: 'Mở' },
+            { value: 0, label: 'Đóng' },
           ],
         },
       ]}

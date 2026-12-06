@@ -271,7 +271,7 @@ export default function NguPhapNNN() {
                       onClick={() => toggleStatus(g.id)}
                       title="Bấm để đổi trạng thái"
                     >
-                      {g.trang_thai === 'active' ? '● Áp dụng' : '○ Tạm ẩn'}
+                      {g.trang_thai === 'active' ? 'Mở' : 'Đóng'}
                     </button>
                   </td>
                   <td style={{ textAlign: 'center' }}>

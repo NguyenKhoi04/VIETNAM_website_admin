@@ -21,8 +21,8 @@ export default function ChuongTrinhPage() {
           key: 'trang_thai',
           label: 'Trạng thái',
           options: [
-            { value: 1, label: 'Đang mở (1)' },
-            { value: 0, label: 'Tạm đóng (0)' },
+            { value: 1, label: 'Mở' },
+            { value: 0, label: 'Đóng' },
           ],
         },
       ]}

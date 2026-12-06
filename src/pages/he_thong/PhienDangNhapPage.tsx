@@ -19,8 +19,8 @@ export default function PhienDangNhapPage() {
           key: 'con_hoat_dong',
           label: 'Trạng thái phiên',
           options: [
-            { value: 1, label: 'Đang hoạt động (1)' },
-            { value: 0, label: 'Đã hết hạn / Đăng xuất (0)' },
+            { value: 1, label: 'Mở' },
+            { value: 0, label: 'Đóng' },
           ],
         },
       ]}

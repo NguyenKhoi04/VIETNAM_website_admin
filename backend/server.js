@@ -1347,8 +1347,15 @@ app.put('/api/cau-hoi-nn/:id', upload.fields([{ name: 'am_thanh' }, { name: 'hin
     thu_tu,
   } = req.body;
 
-  let am_thanh = req.body.am_thanh;
-  let hinh_anh = req.body.hinh_anh;
+  const hasAmThanh =
+    Object.prototype.hasOwnProperty.call(req.body, 'am_thanh') ||
+    !!(req.files && req.files['am_thanh']);
+  const hasHinhAnh =
+    Object.prototype.hasOwnProperty.call(req.body, 'hinh_anh') ||
+    !!(req.files && req.files['hinh_anh']);
+
+  let am_thanh = req.body.am_thanh || null;
+  let hinh_anh = req.body.hinh_anh || null;
   if (req.files && req.files['am_thanh']) am_thanh = `/uploads/${req.files['am_thanh'][0].filename}`;
   if (req.files && req.files['hinh_anh']) hinh_anh = `/uploads/${req.files['hinh_anh'][0].filename}`;
 
@@ -1365,13 +1372,13 @@ app.put('/api/cau-hoi-nn/:id', upload.fields([{ name: 'am_thanh' }, { name: 'hin
     UPDATE cau_hoi_nn SET
       bai_hoc_id = COALESCE(?, bai_hoc_id),
       dang_bai = COALESCE(?, dang_bai),
-      phan_loai_phu = ?,
+      phan_loai_phu = COALESCE(?, phan_loai_phu),
       de_bai = COALESCE(?, de_bai),
-      chu_thich = ?,
+      chu_thich = COALESCE(?, chu_thich),
       du_lieu_phuong_an = COALESCE(?, du_lieu_phuong_an),
       dap_an_chuan = COALESCE(?, dap_an_chuan),
-      am_thanh = COALESCE(?, am_thanh),
-      hinh_anh = COALESCE(?, hinh_anh),
+      am_thanh = IF(? = 1, ?, am_thanh),
+      hinh_anh = IF(? = 1, ?, hinh_anh),
       hien_thi = COALESCE(?, hien_thi),
       thu_tu = COALESCE(?, thu_tu)
     WHERE id = ?
@@ -1380,17 +1387,19 @@ app.put('/api/cau-hoi-nn/:id', upload.fields([{ name: 'am_thanh' }, { name: 'hin
   db.query(
     sql,
     [
-      bai_hoc_id,
-      dang_bai,
-      phan_loai_phu,
-      de_bai,
-      chu_thich,
+      bai_hoc_id ?? null,
+      dang_bai ?? null,
+      phan_loai_phu ?? null,
+      de_bai ?? null,
+      chu_thich ?? null,
       optionsJson ? JSON.stringify(optionsJson) : null,
-      dap_an_chuan,
+      dap_an_chuan ?? null,
+      hasAmThanh ? 1 : 0,
       am_thanh,
+      hasHinhAnh ? 1 : 0,
       hinh_anh,
-      hien_thi,
-      thu_tu,
+      hien_thi ?? null,
+      thu_tu ?? null,
       req.params.id,
     ],
     (err) => {

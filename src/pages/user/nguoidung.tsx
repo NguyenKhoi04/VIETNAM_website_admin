@@ -124,7 +124,7 @@ function NguoiDungDetailModal({ data, onClose }: { data: NguoiDung; onClose: () 
               <label>Trạng thái</label>
               <input
                 type="text"
-                value={data.trang_thai === 1 ? 'Hoạt động' : 'Không hoạt động'}
+                value={Number(data.trang_thai) === 1 ? 'Mở' : 'Đóng'}
                 disabled
               />
             </div>
@@ -257,8 +257,8 @@ function NguoiDungModal({ mode, data, roles, onClose, onSave }: ModalProps) {
                 value={form.trang_thai ?? 1}
                 onChange={e => set('trang_thai', Number(e.target.value))}
               >
-                <option value={1}>Hoạt động</option>
-                <option value={0}>Không hoạt động</option>
+                <option value={1}>Mở</option>
+                <option value={0}>Đóng</option>
               </select>
             </div>
             <div className="bd-form-group">
@@ -735,10 +735,10 @@ export default function NguoiDungList() {
                   <td>{item.ma_vaitro ?? '—'}</td>
                   <td>
                     <span
-                      className={`status-badge ${item.trang_thai === 1 ? 'status-active' : 'status-inactive'
+                      className={`status-badge ${Number(item.trang_thai) === 1 ? 'status-active' : 'status-inactive'
                         }`}
                     >
-                      {item.trang_thai === 1 ? '● Hoạt động' : '○ Không hoạt động'}
+                      {Number(item.trang_thai) === 1 ? 'Mở' : 'Đóng'}
                     </span>
                   </td>
                   <td className="bd-td-author">{item.ngay_tao || '—'}</td>

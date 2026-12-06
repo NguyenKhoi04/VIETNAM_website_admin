@@ -30,6 +30,9 @@ export interface McqQuestion {
   options: Option[];
   answer: string;   // A | B | C | D | E
   explain?: string;
+  am_thanh?: string;
+  hinh_anh?: string;
+  du_lieu_phuong_an?: any;
 }
 
 // ── 2. Điền từ vào chỗ trống ─────────────────────────────────
@@ -48,6 +51,9 @@ export interface FillQuestion {
   /** Dạng 3 – các chữ cái đã xáo trộn */
   letters?: string[];
   hint?: string;
+  am_thanh?: string;
+  hinh_anh?: string;
+  du_lieu_phuong_an?: any;
 }
 
 // ── 3. Ngữ pháp ──────────────────────────────────────────────
@@ -66,6 +72,9 @@ export interface GrammarQuestion {
   words?: string[];       // các từ đã xáo trộn (arrange)
   image?: string;
   hint?: string;
+  am_thanh?: string;
+  hinh_anh?: string;
+  du_lieu_phuong_an?: any;
 }
 
 // ── 4. Hội thoại ─────────────────────────────────────────────
@@ -98,6 +107,9 @@ export interface DialogueQuestion {
   bank?: string[];
   blanks?: DialogueBlank[];
   explain?: string;
+  am_thanh?: string;
+  hinh_anh?: string;
+  du_lieu_phuong_an?: any;
 }
 
 // ── 5. Nghe ──────────────────────────────────────────────────
@@ -119,6 +131,9 @@ export interface ListeningQuestion {
   images?: { id: string; src: string; label: string }[];
   correctImage?: string;
   explanation?: string;
+  am_thanh?: string;
+  hinh_anh?: string;
+  du_lieu_phuong_an?: any;
 }
 
 /** Mô tả một bài tập tổng hợp */

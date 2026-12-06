@@ -462,7 +462,7 @@ export default function DanhSachBaiHocP2({ onSelectLesson }: DanhSachBaiHocP2Pro
                 <th style={{ minWidth: '250px' }}>Trọng tâm phát âm</th>
                 <th style={{ width: '90px', textAlign: 'center' }}>Cấp độ</th>
                 <th style={{ width: '100px', textAlign: 'center' }}>Số bài tập</th>
-                <th style={{ width: '100px', textAlign: 'center' }}>Trạng thái</th>
+                <th style={{ width: '130px', textAlign: 'center' }}>Trạng thái</th>
                 <th style={{ width: '180px', textAlign: 'center' }}>Thao tác</th>
               </tr>
             </thead>
@@ -499,14 +499,19 @@ export default function DanhSachBaiHocP2({ onSelectLesson }: DanhSachBaiHocP2Pro
                     </span>
                   </td>
                   <td style={{ textAlign: 'center' }}>
-                    <label className="nnn-toggle-switch" title={l.trang_thai === 'active' ? 'Đang kích hoạt' : 'Đang ẩn'}>
-                      <input
-                        type="checkbox"
-                        checked={l.trang_thai === 'active'}
-                        onChange={() => toggleStatus(l.id)}
-                      />
-                      <span className="nnn-slider"></span>
-                    </label>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <label className="nnn-toggle-switch" title={l.trang_thai === 'active' || Number(l.trang_thai) === 1 ? 'Mở' : 'Đóng'}>
+                        <input
+                          type="checkbox"
+                          checked={l.trang_thai === 'active' || Number(l.trang_thai) === 1}
+                          onChange={() => toggleStatus(l.id)}
+                        />
+                        <span className="nnn-slider"></span>
+                      </label>
+                      <span className={`status-badge ${l.trang_thai === 'active' || Number(l.trang_thai) === 1 ? 'status-active' : 'status-inactive'}`}>
+                        {l.trang_thai === 'active' || Number(l.trang_thai) === 1 ? 'Mở' : 'Đóng'}
+                      </span>
+                    </div>
                   </td>
                   <td>
                     <div className="nnn-action-btn-group" style={{ justifyContent: 'center' }}>
@@ -599,6 +604,13 @@ export default function DanhSachBaiHocP2({ onSelectLesson }: DanhSachBaiHocP2Pro
 
                 <div className="nnn-detail-lbl">Số câu bài tập:</div>
                 <div className="nnn-detail-val">{selectedLesson.so_bai_tap} câu</div>
+
+                <div className="nnn-detail-lbl">Trạng thái:</div>
+                <div className="nnn-detail-val">
+                  <span className={`status-badge ${selectedLesson.trang_thai === 'active' || Number(selectedLesson.trang_thai) === 1 ? 'status-active' : 'status-inactive'}`}>
+                    {selectedLesson.trang_thai === 'active' || Number(selectedLesson.trang_thai) === 1 ? 'Mở' : 'Đóng'}
+                  </span>
+                </div>
               </div>
             </div>
             <div className="nnn-modal-footer">

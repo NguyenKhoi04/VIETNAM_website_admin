@@ -34,7 +34,7 @@ export default function KetQuaChinhTaNnPage() {
         { key: 'nguoi_dung_id', label: 'Học viên', sqlType: 'int', type: 'fk', required: true, fk: USER_FK },
         { key: 'bai_tap_id', label: 'Bài tập kỹ năng', sqlType: 'int', type: 'fk', required: true, fk: BAI_TAP_FK },
         { key: 'dap_an_nguoi_dung', label: 'Câu trả lời người dùng nhập', sqlType: 'varchar(300)', type: 'textarea', longText: true, rows: 10, minWidth: 380, required: true },
-        { key: 'dung_sai', label: 'Đúng / Sai', sqlType: 'tinyint(1)', type: 'boolean', defaultValue: 1 },
+        { key: 'dung_sai', label: 'Đúng / Sai', sqlType: 'tinyint(1)', type: 'boolean', defaultValue: 1, trueLabel: 'Đúng', falseLabel: 'Sai' },
         { key: 'ngay_lam', label: 'Ngày làm bài', sqlType: 'datetime', type: 'datetime', readOnly: true },
       ]}
     />

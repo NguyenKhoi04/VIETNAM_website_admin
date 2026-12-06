@@ -3,7 +3,14 @@
 // Dành cho: Phần 2 – Bài 4 (A1), Phần 3 – Bài 5 (A2)
 // ============================================================================
 import React, { useState, useEffect, useMemo } from 'react'
-import { API_ENDPOINTS } from '../../config/apiConfig'
+import BASE_URL, { API_ENDPOINTS } from '../../config/apiConfig'
+import PhuongAnMenuInput, {
+  PhuongAnEditorState,
+  makeDefaultOptions,
+  parsePhuongAnToState,
+  renderPhuongAnPreview,
+  serializePhuongAnState,
+} from '../../components/PhuongAnMenuInput'
 import './nguoi_nuoc_ngoai_admin.css'
 import {
   McqQuestion,
@@ -24,9 +31,27 @@ export interface UnifiedQuestion {
   promptOrQuestion: string
   correctAnswer: string
   optionsOrData?: string
+  rawPhuongAn?: any
   hintOrExplain?: string
+  amThanh?: string
+  hinhAnh?: string
   status: 'active' | 'inactive'
   rawData: McqQuestion | FillQuestion | GrammarQuestion | DialogueQuestion | ListeningQuestion
+}
+
+function resolveMediaUrl(url?: string | null): string {
+  if (!url) return ''
+  const str = String(url).trim()
+  if (!str) return ''
+  if (
+    str.startsWith('http://') ||
+    str.startsWith('https://') ||
+    str.startsWith('blob:') ||
+    str.startsWith('data:')
+  ) {
+    return str
+  }
+  return `${BASE_URL}${str.startsWith('/') ? '' : '/'}${str}`
 }
 
 interface ExerciseAdminManagerProps {
@@ -98,8 +123,12 @@ export default function ExerciseAdminManager({
             let opts: { key: string; text: string }[] = []
             if (Array.isArray(parsedOptions)) {
               opts = parsedOptions
+            } else if (Array.isArray(parsedOptions?.options)) {
+              opts = parsedOptions.options
             } else if (parsedOptions && typeof parsedOptions === 'object') {
-              opts = Object.entries(parsedOptions).map(([key, text]) => ({ key, text: String(text) }))
+              opts = Object.entries(parsedOptions)
+                .filter(([k]) => /^[A-Z]$/i.test(k))
+                .map(([key, text]) => ({ key, text: typeof text === 'object' && text !== null ? String((text as any).text || '') : String(text) }))
             }
             newMcq.push({
               id: item.id,
@@ -108,6 +137,9 @@ export default function ExerciseAdminManager({
               options: opts,
               answer: item.dap_an_chuan,
               explain: item.chu_thich,
+              am_thanh: item.am_thanh || undefined,
+              hinh_anh: item.hinh_anh || undefined,
+              du_lieu_phuong_an: parsedOptions,
             })
           } else if (item.dang_bai === 'dien_tu') {
             newFill.push({
@@ -116,9 +148,12 @@ export default function ExerciseAdminManager({
               sentence: item.de_bai,
               answer: item.dap_an_chuan,
               bank: parsedOptions?.bank || [],
-              image: item.hinh_anh,
+              image: item.hinh_anh || undefined,
               letters: parsedOptions?.letters || [],
               hint: item.chu_thich,
+              am_thanh: item.am_thanh || undefined,
+              hinh_anh: item.hinh_anh || undefined,
+              du_lieu_phuong_an: parsedOptions,
             })
           } else if (item.dang_bai === 'ngu_phap') {
             newGrammar.push({
@@ -129,7 +164,11 @@ export default function ExerciseAdminManager({
               answer: item.dap_an_chuan,
               words: parsedOptions?.words || [],
               bank: parsedOptions?.bank || [],
+              image: item.hinh_anh || undefined,
               hint: item.chu_thich,
+              am_thanh: item.am_thanh || undefined,
+              hinh_anh: item.hinh_anh || undefined,
+              du_lieu_phuong_an: parsedOptions,
             })
           } else if (item.dang_bai === 'hoi_thoai') {
             newDialogue.push({
@@ -142,19 +181,25 @@ export default function ExerciseAdminManager({
               blanks: parsedOptions?.blanks || [],
               answer: item.dap_an_chuan,
               explain: item.chu_thich,
+              am_thanh: item.am_thanh || undefined,
+              hinh_anh: item.hinh_anh || undefined,
+              du_lieu_phuong_an: parsedOptions,
             })
           } else if (item.dang_bai === 'nghe_dien_tu') {
             newListening.push({
               id: item.id,
               kind: 'listen-mcq',
               audioText: item.de_bai,
-              audioSrc: item.am_thanh,
+              audioSrc: item.am_thanh || undefined,
               instruction: item.chu_thich || 'Nghe âm thanh và chọn đáp án',
               options: parsedOptions?.options || [],
               sentence: parsedOptions?.sentence,
               images: parsedOptions?.images,
               answer: item.dap_an_chuan,
               explanation: item.chu_thich,
+              am_thanh: item.am_thanh || undefined,
+              hinh_anh: item.hinh_anh || undefined,
+              du_lieu_phuong_an: parsedOptions,
             })
           }
         })
@@ -198,6 +243,8 @@ export default function ExerciseAdminManager({
             de_bai: q.question,
             chu_thich: q.explain,
             dap_an_chuan: q.answer,
+            am_thanh: q.am_thanh || null,
+            hinh_anh: q.hinh_anh || null,
             du_lieu_phuong_an: optionsObj,
           }),
         })
@@ -214,6 +261,8 @@ export default function ExerciseAdminManager({
             de_bai: q.sentence,
             chu_thich: q.hint,
             dap_an_chuan: q.answer,
+            am_thanh: q.am_thanh || null,
+            hinh_anh: q.hinh_anh || q.image || null,
             du_lieu_phuong_an: { bank: q.bank || [], letters: q.letters || [] },
           }),
         })
@@ -230,6 +279,8 @@ export default function ExerciseAdminManager({
             de_bai: q.prompt,
             chu_thich: q.hint,
             dap_an_chuan: q.answer,
+            am_thanh: q.am_thanh || null,
+            hinh_anh: q.hinh_anh || q.image || null,
             du_lieu_phuong_an: { words: q.words || [], bank: q.bank || [] },
           }),
         })
@@ -246,6 +297,8 @@ export default function ExerciseAdminManager({
             de_bai: q.instruction,
             chu_thich: q.explain,
             dap_an_chuan: q.answer || 'OK',
+            am_thanh: q.am_thanh || null,
+            hinh_anh: q.hinh_anh || null,
             du_lieu_phuong_an: { lines: q.lines || [], options: q.options || [], blanks: q.blanks || [] },
           }),
         })
@@ -262,6 +315,8 @@ export default function ExerciseAdminManager({
             de_bai: q.audioText,
             chu_thich: q.explanation,
             dap_an_chuan: q.answer || q.correctImage || '',
+            am_thanh: q.am_thanh || q.audioSrc || null,
+            hinh_anh: q.hinh_anh || null,
             du_lieu_phuong_an: { options: q.options || [], sentence: q.sentence || '', images: q.images || [] },
           }),
         })
@@ -289,13 +344,21 @@ export default function ExerciseAdminManager({
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
 
+  const [uploadingField, setUploadingField] = useState<string | null>(null)
+
   // Form edit state
   const [editForm, setEditForm] = useState({
     prompt: '',
-    optionsJson: '',
     answer: '',
     explain: '',
+    amThanh: '',
+    hinhAnh: '',
   })
+  const [editPhuongAn, setEditPhuongAn] = useState<PhuongAnEditorState>(() => ({
+    mode: 'abcd',
+    manualText: '',
+    options: makeDefaultOptions(),
+  }))
 
   // Form create state
   const [createForm, setCreateForm] = useState({
@@ -303,9 +366,41 @@ export default function ExerciseAdminManager({
     group: 'Từ vựng',
     question: '',
     answer: '',
-    optionsStr: 'A. Phương án 1\nB. Phương án 2\nC. Phương án 3\nD. Phương án 4',
     explain: '',
+    amThanh: '',
+    hinhAnh: '',
   })
+  const [createPhuongAn, setCreatePhuongAn] = useState<PhuongAnEditorState>(() => ({
+    mode: 'abcd',
+    manualText: '',
+    options: makeDefaultOptions(),
+  }))
+
+  const handleUploadMedia = async (
+    file: File | null,
+    target: 'edit-audio' | 'edit-image' | 'create-audio' | 'create-image'
+  ) => {
+    if (!file) return
+    setUploadingField(target)
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      const res = await fetch(`${BASE_URL}/api/upload-file`, {
+        method: 'POST',
+        body: fd,
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data?.error || 'Tải file thất bại')
+      if (target === 'edit-audio') setEditForm(prev => ({ ...prev, amThanh: data.url }))
+      if (target === 'edit-image') setEditForm(prev => ({ ...prev, hinhAnh: data.url }))
+      if (target === 'create-audio') setCreateForm(prev => ({ ...prev, amThanh: data.url }))
+      if (target === 'create-image') setCreateForm(prev => ({ ...prev, hinhAnh: data.url }))
+    } catch (err: any) {
+      alert(err?.message || 'Lỗi tải file lên máy chủ!')
+    } finally {
+      setUploadingField(null)
+    }
+  }
 
   // Chuẩn hóa toàn bộ câu hỏi sang định dạng UnifiedQuestion để quản lý dễ dàng
   const allUnifiedList = useMemo<UnifiedQuestion[]>(() => {
@@ -323,7 +418,10 @@ export default function ExerciseAdminManager({
         promptOrQuestion: q.question,
         correctAnswer: q.answer,
         optionsOrData: q.options?.map(o => `${o.key}. ${o.text}`).join('  |  '),
+        rawPhuongAn: q.du_lieu_phuong_an ?? q.options,
         hintOrExplain: q.explain,
+        amThanh: q.am_thanh,
+        hinhAnh: q.hinh_anh,
         status: inactiveMap[uId] ? 'inactive' : 'active',
         rawData: q,
       })
@@ -342,7 +440,12 @@ export default function ExerciseAdminManager({
         promptOrQuestion: q.sentence,
         correctAnswer: q.answer,
         optionsOrData: q.bank ? `Từ gợi ý: ${q.bank.join(', ')}` : q.letters ? `Chữ cái: ${q.letters.join(', ')}` : undefined,
+        rawPhuongAn:
+          q.du_lieu_phuong_an ??
+          (q.bank?.length ? `Từ gợi ý: ${q.bank.join(', ')}` : q.letters?.length ? `Chữ cái: ${q.letters.join(', ')}` : ''),
         hintOrExplain: q.hint,
+        amThanh: q.am_thanh,
+        hinhAnh: q.hinh_anh || q.image,
         status: inactiveMap[uId] ? 'inactive' : 'active',
         rawData: q,
       })
@@ -361,7 +464,12 @@ export default function ExerciseAdminManager({
         promptOrQuestion: `${q.instruction}: ${q.prompt}`,
         correctAnswer: q.answer,
         optionsOrData: q.words ? `Các từ: ${q.words.join(' / ')}` : q.bank ? `Ngân hàng: ${q.bank.join(', ')}` : undefined,
+        rawPhuongAn:
+          q.du_lieu_phuong_an ??
+          (q.words?.length ? `Các từ: ${q.words.join(' / ')}` : q.bank?.length ? `Ngân hàng: ${q.bank.join(', ')}` : ''),
         hintOrExplain: q.hint,
+        amThanh: q.am_thanh,
+        hinhAnh: q.hinh_anh || q.image,
         status: inactiveMap[uId] ? 'inactive' : 'active',
         rawData: q,
       })
@@ -380,7 +488,10 @@ export default function ExerciseAdminManager({
         promptOrQuestion: `[${q.title}] ${q.instruction || linesSummary}`,
         correctAnswer: q.answer || (q.blanks ? q.blanks.map(b => b.answer).join(', ') : 'Theo thứ tự hội thoại chuẩn'),
         optionsOrData: q.options ? q.options.map(o => `${o.key}. ${o.text}`).join('  |  ') : linesSummary,
+        rawPhuongAn: q.du_lieu_phuong_an ?? (q.options?.length ? q.options : linesSummary || ''),
         hintOrExplain: q.explain,
+        amThanh: q.am_thanh,
+        hinhAnh: q.hinh_anh,
         status: inactiveMap[uId] ? 'inactive' : 'active',
         rawData: q,
       })
@@ -399,7 +510,12 @@ export default function ExerciseAdminManager({
         promptOrQuestion: `🔊 "${q.audioText}" (${q.instruction})`,
         correctAnswer: q.answer || q.correctImage || 'Theo câu mẫu audio',
         optionsOrData: q.options ? q.options.map(o => `${o.key}. ${o.text}`).join('  |  ') : q.sentence,
+        rawPhuongAn:
+          q.du_lieu_phuong_an ??
+          (q.images?.length ? { images: q.images } : q.options?.length ? q.options : q.sentence || ''),
         hintOrExplain: q.explanation,
+        amThanh: q.am_thanh || q.audioSrc,
+        hinhAnh: q.hinh_anh || q.images?.[0]?.src,
         status: inactiveMap[uId] ? 'inactive' : 'active',
         rawData: q,
       })
@@ -465,10 +581,12 @@ export default function ExerciseAdminManager({
     setSelectedQuestion(item)
     setEditForm({
       prompt: item.promptOrQuestion,
-      optionsJson: item.optionsOrData ? item.optionsOrData.split('  |  ').join('\n') : '',
       answer: item.correctAnswer,
       explain: item.hintOrExplain || '',
+      amThanh: item.amThanh || '',
+      hinhAnh: item.hinhAnh || '',
     })
+    setEditPhuongAn(parsePhuongAnToState(item.rawPhuongAn ?? item.optionsOrData))
     setEditModalOpen(true)
   }
 
@@ -488,6 +606,12 @@ export default function ExerciseAdminManager({
         ? 'hoi_thoai'
         : 'nghe_dien_tu'
 
+    const serializedPhuongAn = serializePhuongAnState(editPhuongAn)
+    const nextOpts =
+      editPhuongAn.mode === 'abcd' || editPhuongAn.mode === 'abcd_image'
+        ? editPhuongAn.options.map(o => ({ key: o.key, text: o.text }))
+        : []
+
     // Đồng bộ lên MySQL
     try {
       await fetch(`${API_ENDPOINTS.CAU_HOI_NN}/${originalId}`, {
@@ -498,17 +622,32 @@ export default function ExerciseAdminManager({
           de_bai: editForm.prompt,
           dap_an_chuan: editForm.answer,
           chu_thich: editForm.explain,
+          du_lieu_phuong_an: serializedPhuongAn,
+          am_thanh: editForm.amThanh.trim() || null,
+          hinh_anh: editForm.hinhAnh.trim() || null,
         }),
       })
     } catch (err) {
       console.warn('Lỗi cập nhật câu hỏi MySQL:', err)
     }
 
+    const nextAudio = editForm.amThanh.trim() || undefined
+    const nextImg = editForm.hinhAnh.trim() || undefined
+
     if (kindType === 'mcq') {
       setMcqQuestions(prev =>
         prev.map(q =>
           q.id === originalId
-            ? { ...q, question: editForm.prompt, answer: editForm.answer, explain: editForm.explain }
+            ? {
+                ...q,
+                question: editForm.prompt,
+                answer: editForm.answer,
+                explain: editForm.explain,
+                options: nextOpts.length > 0 ? nextOpts : q.options,
+                am_thanh: nextAudio,
+                hinh_anh: nextImg,
+                du_lieu_phuong_an: serializedPhuongAn,
+              }
             : q
         )
       )
@@ -516,7 +655,16 @@ export default function ExerciseAdminManager({
       setFillQuestions(prev =>
         prev.map(q =>
           q.id === originalId
-            ? { ...q, sentence: editForm.prompt, answer: editForm.answer, hint: editForm.explain }
+            ? {
+                ...q,
+                sentence: editForm.prompt,
+                answer: editForm.answer,
+                hint: editForm.explain,
+                am_thanh: nextAudio,
+                hinh_anh: nextImg,
+                image: nextImg,
+                du_lieu_phuong_an: serializedPhuongAn,
+              }
             : q
         )
       )
@@ -524,7 +672,16 @@ export default function ExerciseAdminManager({
       setGrammarQuestions(prev =>
         prev.map(q =>
           q.id === originalId
-            ? { ...q, prompt: editForm.prompt, answer: editForm.answer, hint: editForm.explain }
+            ? {
+                ...q,
+                prompt: editForm.prompt,
+                answer: editForm.answer,
+                hint: editForm.explain,
+                am_thanh: nextAudio,
+                hinh_anh: nextImg,
+                image: nextImg,
+                du_lieu_phuong_an: serializedPhuongAn,
+              }
             : q
         )
       )
@@ -532,7 +689,16 @@ export default function ExerciseAdminManager({
       setDialogueQuestions(prev =>
         prev.map(q =>
           q.id === originalId
-            ? { ...q, instruction: editForm.prompt, answer: editForm.answer, explain: editForm.explain }
+            ? {
+                ...q,
+                instruction: editForm.prompt,
+                answer: editForm.answer,
+                explain: editForm.explain,
+                options: nextOpts.length > 0 ? nextOpts : q.options,
+                am_thanh: nextAudio,
+                hinh_anh: nextImg,
+                du_lieu_phuong_an: serializedPhuongAn,
+              }
             : q
         )
       )
@@ -540,7 +706,17 @@ export default function ExerciseAdminManager({
       setListeningQuestions(prev =>
         prev.map(q =>
           q.id === originalId
-            ? { ...q, instruction: editForm.prompt, answer: editForm.answer, explanation: editForm.explain }
+            ? {
+                ...q,
+                instruction: editForm.prompt,
+                answer: editForm.answer,
+                explanation: editForm.explain,
+                options: nextOpts.length > 0 ? nextOpts : q.options,
+                am_thanh: nextAudio,
+                audioSrc: nextAudio,
+                hinh_anh: nextImg,
+                du_lieu_phuong_an: serializedPhuongAn,
+              }
             : q
         )
       )
@@ -598,6 +774,14 @@ export default function ExerciseAdminManager({
         ? 'hoi_thoai'
         : 'nghe_dien_tu'
 
+    const nextAudio = createForm.amThanh.trim() || undefined
+    const nextImg = createForm.hinhAnh.trim() || undefined
+    const serializedPhuongAn = serializePhuongAnState(createPhuongAn)
+    const optionsFromMenu =
+      createPhuongAn.mode === 'abcd' || createPhuongAn.mode === 'abcd_image'
+        ? createPhuongAn.options.map(o => ({ key: o.key, text: o.text }))
+        : []
+
     // Gửi lên MySQL (bảng cau_hoi_nn)
     try {
       await fetch(API_ENDPOINTS.CAU_HOI_NN, {
@@ -610,7 +794,9 @@ export default function ExerciseAdminManager({
           de_bai: createForm.question || 'Câu hỏi bài tập mới',
           chu_thich: createForm.explain,
           dap_an_chuan: createForm.answer,
-          du_lieu_phuong_an: { text: createForm.optionsStr },
+          am_thanh: nextAudio || null,
+          hinh_anh: nextImg || null,
+          du_lieu_phuong_an: serializedPhuongAn,
         }),
       })
     } catch (err) {
@@ -618,22 +804,11 @@ export default function ExerciseAdminManager({
     }
 
     if (createForm.kindType === 'mcq') {
-      const optionsParsed = createForm.optionsStr
-        .split('\n')
-        .map(line => {
-          const parts = line.split('.')
-          if (parts.length >= 2) {
-            return { key: parts[0].trim(), text: parts.slice(1).join('.').trim() }
-          }
-          return null
-        })
-        .filter(Boolean) as { key: string; text: string }[]
-
       const newMcq: McqQuestion = {
         id: newId,
         group: createForm.group as any,
         question: createForm.question || 'Câu hỏi trắc nghiệm mới',
-        options: optionsParsed.length > 0 ? optionsParsed : [
+        options: optionsFromMenu.length > 0 ? optionsFromMenu : [
           { key: 'A', text: 'Đáp án A' },
           { key: 'B', text: 'Đáp án B' },
           { key: 'C', text: 'Đáp án C' },
@@ -641,6 +816,9 @@ export default function ExerciseAdminManager({
         ],
         answer: createForm.answer || 'A',
         explain: createForm.explain,
+        am_thanh: nextAudio,
+        hinh_anh: nextImg,
+        du_lieu_phuong_an: serializedPhuongAn,
       }
       setMcqQuestions(prev => [newMcq, ...prev])
     } else if (createForm.kindType === 'fill') {
@@ -651,6 +829,10 @@ export default function ExerciseAdminManager({
         answer: createForm.answer || 'học',
         bank: ['học', 'ăn', 'uống', 'đi'],
         hint: createForm.explain,
+        am_thanh: nextAudio,
+        hinh_anh: nextImg,
+        image: nextImg,
+        du_lieu_phuong_an: serializedPhuongAn,
       }
       setFillQuestions(prev => [newFill, ...prev])
     } else if (createForm.kindType === 'grammar') {
@@ -662,6 +844,10 @@ export default function ExerciseAdminManager({
         answer: createForm.answer || 'Tôi học tiếng Việt.',
         words: createForm.question.split(' / ').map(w => w.trim()),
         hint: createForm.explain,
+        am_thanh: nextAudio,
+        hinh_anh: nextImg,
+        image: nextImg,
+        du_lieu_phuong_an: serializedPhuongAn,
       }
       setGrammarQuestions(prev => [newGrammar, ...prev])
     } else if (createForm.kindType === 'dialogue') {
@@ -674,8 +860,12 @@ export default function ExerciseAdminManager({
           { speaker: 'Nam', text: 'Xin chào, bạn tên là gì?' },
           { speaker: 'Lan', text: '...' },
         ],
+        options: optionsFromMenu.length > 0 ? optionsFromMenu : undefined,
         answer: createForm.answer || 'Tôi tên là Lan.',
         explain: createForm.explain,
+        am_thanh: nextAudio,
+        hinh_anh: nextImg,
+        du_lieu_phuong_an: serializedPhuongAn,
       }
       setDialogueQuestions(prev => [newDialogue, ...prev])
     } else if (createForm.kindType === 'listening') {
@@ -683,9 +873,14 @@ export default function ExerciseAdminManager({
         id: newId,
         kind: 'listen-mcq',
         audioText: createForm.question || 'Xin chào các bạn',
+        audioSrc: nextAudio,
         instruction: 'Nghe đoạn âm thanh và chọn đáp án chính xác',
+        options: optionsFromMenu.length > 0 ? optionsFromMenu : undefined,
         answer: createForm.answer || 'Xin chào các bạn',
         explanation: createForm.explain,
+        am_thanh: nextAudio,
+        hinh_anh: nextImg,
+        du_lieu_phuong_an: serializedPhuongAn,
       }
       setListeningQuestions(prev => [newListening, ...prev])
     }
@@ -697,8 +892,14 @@ export default function ExerciseAdminManager({
       group: 'Từ vựng',
       question: '',
       answer: '',
-      optionsStr: 'A. Phương án 1\nB. Phương án 2\nC. Phương án 3\nD. Phương án 4',
       explain: '',
+      amThanh: '',
+      hinhAnh: '',
+    })
+    setCreatePhuongAn({
+      mode: 'abcd',
+      manualText: '',
+      options: makeDefaultOptions(),
     })
   }
 
@@ -858,8 +1059,8 @@ export default function ExerciseAdminManager({
             onChange={e => setStatusFilter(e.target.value as any)}
           >
             <option value="all">Tất cả trạng thái</option>
-            <option value="active">● Đang hiển thị</option>
-            <option value="inactive">○ Đang ẩn</option>
+            <option value="active">Mở</option>
+            <option value="inactive">Đóng</option>
           </select>
           <span className="nnn-count-badge">{finalList.length} câu hiển thị</span>
         </div>
@@ -867,17 +1068,19 @@ export default function ExerciseAdminManager({
 
       {/* ── Bảng danh sách câu hỏi Quản trị ── */}
       <div className="nnn-q-table-card">
-        <div className="nnn-table-wrap" style={{ maxHeight: '680px' }}>
+        <div className="nnn-table-wrap" style={{ maxHeight: 'calc(100vh - 260px)' }}>
           <table className="nnn-q-table">
             <thead>
               <tr>
-                <th style={{ width: '60px' }}>STT</th>
-                <th style={{ width: '130px' }}>Dạng bài</th>
-                <th style={{ minWidth: '380px' }}>Nội dung câu hỏi / Đề bài (de_bai)</th>
-                <th style={{ minWidth: '400px' }}>Dữ liệu / Phương án (du_lieu_phuong_an)</th>
-                <th style={{ minWidth: '300px' }}>Đáp án chuẩn (dap_an_chuan)</th>
-                <th style={{ width: '100px', textAlign: 'center' }}>Hiển thị</th>
-                <th style={{ width: '110px', textAlign: 'center' }}>Thao tác</th>
+                <th style={{ width: '52px' }}>STT</th>
+                <th style={{ width: '105px' }}>Dạng bài</th>
+                <th style={{ minWidth: '200px' }}>Đề bài (de_bai)</th>
+                <th style={{ minWidth: '200px' }}>Phương án (du_lieu_phuong_an)</th>
+                <th style={{ minWidth: '105px' }}>Đáp án (dap_an_chuan)</th>
+                <th style={{ minWidth: '135px' }}>Âm thanh (am_thanh)</th>
+                <th style={{ minWidth: '105px' }}>Hình ảnh (hinh_anh)</th>
+                <th style={{ width: '108px', textAlign: 'center' }}>Trạng thái</th>
+                <th style={{ width: '108px', textAlign: 'center' }}>Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -912,71 +1115,72 @@ export default function ExerciseAdminManager({
                       )}
                     </td>
 
-                    {/* 3. Nội dung câu hỏi (Ô to rộng >= 10 dòng có xuống dòng) */}
+                    {/* 3. Nội dung câu hỏi */}
                     <td>
                       <div
                         style={{
-                          minWidth: '360px',
-                          minHeight: '225px',
-                          padding: '12px 14px',
+                          maxWidth: '280px',
+                          maxHeight: '110px',
+                          overflowY: 'auto',
+                          padding: '7px 10px',
                           background: '#f8fafc',
-                          border: '1px solid #cbd5e1',
-                          borderRadius: '10px',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '8px',
                           whiteSpace: 'pre-wrap',
                           wordBreak: 'break-word',
-                          lineHeight: 1.65,
-                          fontSize: '13.5px',
+                          lineHeight: 1.5,
+                          fontSize: '13px',
                           color: 'var(--text-primary)',
                         }}
                       >
-                        <div style={{ fontWeight: 600, marginBottom: item.hintOrExplain ? '8px' : 0 }}>
+                        <div style={{ fontWeight: 600 }}>
                           {item.promptOrQuestion}
                         </div>
                         {item.hintOrExplain && (
-                          <div style={{ fontSize: '12.5px', color: '#b45309', fontStyle: 'italic', marginTop: 6 }}>
-                            💡 Chú thích: {item.hintOrExplain}
+                          <div style={{ fontSize: '11.5px', color: '#b45309', fontStyle: 'italic', marginTop: 4 }}>
+                            💡 {item.hintOrExplain}
                           </div>
                         )}
                       </div>
                     </td>
 
-                    {/* 4. Dữ liệu / Các phương án (Ô to rộng >= 10 dòng có xuống dòng) */}
+                    {/* 4. Dữ liệu / Các phương án */}
                     <td>
                       <div
                         style={{
-                          minWidth: '380px',
-                          minHeight: '225px',
-                          padding: '12px 14px',
+                          maxWidth: '270px',
+                          maxHeight: '110px',
+                          overflowY: 'auto',
+                          padding: '7px 10px',
                           background: '#f0f9ff',
                           border: '1px solid #bae6fd',
-                          borderRadius: '10px',
+                          borderRadius: '8px',
                           whiteSpace: 'pre-wrap',
                           wordBreak: 'break-word',
-                          lineHeight: 1.65,
-                          fontSize: '13px',
-                          color: '#0c4a6e',
-                        }}
-                      >
-                        {item.optionsOrData
-                          ? item.optionsOrData.split('  |  ').join('\n')
-                          : '— Không có —'}
-                      </div>
-                    </td>
+                          lineHeight: 1.45,
+                          fontSize: '12.5px',
+                        color: '#0c4a6e',
+                      }}
+                    >
+                      {renderPhuongAnPreview(item.rawPhuongAn ?? item.optionsOrData)}
+                    </div>
+                  </td>
 
-                    {/* 5. Đáp án đúng (Ô to rộng >= 10 dòng có xuống dòng) */}
+                    {/* 5. Đáp án đúng */}
                     <td>
                       <div
                         style={{
-                          minWidth: '280px',
-                          minHeight: '225px',
-                          padding: '12px 14px',
+                          maxWidth: '170px',
+                          maxHeight: '110px',
+                          overflowY: 'auto',
+                          padding: '6px 10px',
                           background: '#f0fdf4',
                           border: '1px solid #bbf7d0',
-                          borderRadius: '10px',
+                          borderRadius: '8px',
                           whiteSpace: 'pre-wrap',
                           wordBreak: 'break-word',
-                          lineHeight: 1.65,
-                          fontSize: '13.5px',
+                          lineHeight: 1.45,
+                          fontSize: '13px',
                           fontWeight: 700,
                           color: '#14532d',
                         }}
@@ -985,16 +1189,73 @@ export default function ExerciseAdminManager({
                       </div>
                     </td>
 
-                    {/* 6. Toggle trạng thái */}
+                    {/* 6. Âm thanh (am_thanh) */}
+                    <td>
+                      {item.amThanh ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                          <audio
+                            controls
+                            preload="none"
+                            src={resolveMediaUrl(item.amThanh)}
+                            style={{ height: 28, width: 145 }}
+                          />
+                          <code style={{ fontSize: 10.5, color: '#64748b', wordBreak: 'break-all', maxWidth: 150 }}>
+                            {item.amThanh}
+                          </code>
+                        </div>
+                      ) : (
+                        <span style={{ color: '#94a3b8', fontSize: 11.5, fontStyle: 'italic', whiteSpace: 'nowrap' }}>
+                          🔇 Trống
+                        </span>
+                      )}
+                    </td>
+
+                    {/* 7. Hình ảnh (hinh_anh) */}
+                    <td>
+                      {item.hinhAnh ? (
+                        item.hinhAnh.length <= 6 && !item.hinhAnh.includes('/') && !item.hinhAnh.startsWith('data:') ? (
+                          <span style={{ fontSize: 24 }}>{item.hinhAnh}</span>
+                        ) : (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                            <img
+                              src={resolveMediaUrl(item.hinhAnh)}
+                              alt="Hình minh họa"
+                              style={{
+                                width: 64,
+                                height: 50,
+                                objectFit: 'contain',
+                                borderRadius: 6,
+                                border: '1px solid #cbd5e1',
+                                background: '#f8fafc',
+                              }}
+                              onError={e => {
+                                ;(e.currentTarget as HTMLImageElement).style.display = 'none'
+                              }}
+                            />
+                          </div>
+                        )
+                      ) : (
+                        <span style={{ color: '#94a3b8', fontSize: 11.5, fontStyle: 'italic', whiteSpace: 'nowrap' }}>
+                          🖼️ Trống
+                        </span>
+                      )}
+                    </td>
+
+                    {/* 8. Toggle trạng thái */}
                     <td style={{ textAlign: 'center' }}>
-                      <label className="nnn-toggle-switch" title={item.status === 'active' ? 'Đang bật' : 'Đang tắt'}>
-                        <input
-                          type="checkbox"
-                          checked={item.status === 'active'}
-                          onChange={() => toggleStatus(item.uniqueId)}
-                        />
-                        <span className="nnn-slider"></span>
-                      </label>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <label className="nnn-toggle-switch" title={item.status === 'active' ? 'Mở' : 'Đóng'}>
+                          <input
+                            type="checkbox"
+                            checked={item.status === 'active'}
+                            onChange={() => toggleStatus(item.uniqueId)}
+                          />
+                          <span className="nnn-slider"></span>
+                        </label>
+                        <span className={`status-badge ${item.status === 'active' ? 'status-active' : 'status-inactive'}`}>
+                          {item.status === 'active' ? 'Mở' : 'Đóng'}
+                        </span>
+                      </div>
                     </td>
 
                     {/* 7. Nút thao tác */}
@@ -1029,7 +1290,7 @@ export default function ExerciseAdminManager({
 
               {finalList.length === 0 && (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+                  <td colSpan={9} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
                     🔍 Không tìm thấy câu hỏi nào phù hợp với bộ lọc hiện tại.
                   </td>
                 </tr>
@@ -1063,15 +1324,57 @@ export default function ExerciseAdminManager({
                 </div>
 
                 <div className="nnn-detail-lbl">Dữ liệu phương án:</div>
-                <div className="nnn-detail-val">{selectedQuestion.optionsOrData || 'Không có'}</div>
+                <div className="nnn-detail-val">
+                  {renderPhuongAnPreview(selectedQuestion.rawPhuongAn ?? selectedQuestion.optionsOrData)}
+                </div>
 
                 <div className="nnn-detail-lbl">Giải thích / Gợi ý:</div>
                 <div className="nnn-detail-val">{selectedQuestion.hintOrExplain || 'Chưa cập nhật'}</div>
 
+                <div className="nnn-detail-lbl">Âm thanh (am_thanh):</div>
+                <div className="nnn-detail-val">
+                  {selectedQuestion.amThanh ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <audio controls src={resolveMediaUrl(selectedQuestion.amThanh)} style={{ height: 34 }} />
+                      <code style={{ fontSize: 11.5, color: '#64748b', wordBreak: 'break-all' }}>
+                        {selectedQuestion.amThanh}
+                      </code>
+                    </div>
+                  ) : (
+                    <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>Chưa có âm thanh</span>
+                  )}
+                </div>
+
+                <div className="nnn-detail-lbl">Hình ảnh (hinh_anh):</div>
+                <div className="nnn-detail-val">
+                  {selectedQuestion.hinhAnh ? (
+                    selectedQuestion.hinhAnh.length <= 6 &&
+                    !selectedQuestion.hinhAnh.includes('/') &&
+                    !selectedQuestion.hinhAnh.startsWith('data:') ? (
+                      <span style={{ fontSize: 28 }}>{selectedQuestion.hinhAnh}</span>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        <img
+                          src={resolveMediaUrl(selectedQuestion.hinhAnh)}
+                          alt="Hình minh họa"
+                          style={{ maxWidth: 180, maxHeight: 130, objectFit: 'contain', borderRadius: 8, border: '1px solid #cbd5e1' }}
+                        />
+                        {!selectedQuestion.hinhAnh.startsWith('data:') && (
+                          <code style={{ fontSize: 11.5, color: '#64748b', wordBreak: 'break-all' }}>
+                            {selectedQuestion.hinhAnh}
+                          </code>
+                        )}
+                      </div>
+                    )
+                  ) : (
+                    <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>Chưa có hình ảnh</span>
+                  )}
+                </div>
+
                 <div className="nnn-detail-lbl">Trạng thái:</div>
                 <div className="nnn-detail-val">
                   <span className={`status-badge ${selectedQuestion.status === 'active' ? 'status-active' : 'status-inactive'}`}>
-                    {selectedQuestion.status === 'active' ? '● Đang kích hoạt' : '○ Đang tạm ẩn'}
+                    {selectedQuestion.status === 'active' ? 'Mở' : 'Đóng'}
                   </span>
                 </div>
               </div>
@@ -1113,64 +1416,113 @@ export default function ExerciseAdminManager({
       {/* ── MODAL: CHỈNH SỬA CÂU HỎI ── */}
       {editModalOpen && selectedQuestion && (
         <div className="nnn-modal-overlay" onClick={() => setEditModalOpen(false)}>
-          <div className="nnn-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 880, width: '95vw' }}>
+          <div className="nnn-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 740, width: '94vw' }}>
             <div className="nnn-modal-header">
               <h3>✏️ Chỉnh sửa câu hỏi #{selectedQuestion.originalId}</h3>
               <button className="nnn-modal-close" onClick={() => setEditModalOpen(false)}>✕</button>
             </div>
             <div className="nnn-modal-body">
-              <div className="nnn-form-row">
-                <label>Dạng bài</label>
-                <input
-                  className="nnn-input nnn-input-wide"
-                  value={`${selectedQuestion.categoryLabel} (${selectedQuestion.subKind || ''})`}
-                  disabled
-                  style={{ background: '#f1f5f9' }}
-                />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div className="nnn-form-row">
+                  <label>Dạng bài</label>
+                  <input
+                    className="nnn-input nnn-input-wide"
+                    value={`${selectedQuestion.categoryLabel} (${selectedQuestion.subKind || ''})`}
+                    disabled
+                    style={{ background: '#f1f5f9' }}
+                  />
+                </div>
+
+                <div className="nnn-form-row">
+                  <label>Đáp án chuẩn (dap_an_chuan) *</label>
+                  <input
+                    className="nnn-input nnn-input-wide"
+                    value={editForm.answer}
+                    onChange={e => setEditForm(prev => ({ ...prev, answer: e.target.value }))}
+                    placeholder="vd: A hoặc câu/từ đáp án đúng"
+                  />
+                </div>
               </div>
 
               <div className="nnn-form-row">
                 <label>Nội dung câu hỏi / Đề bài (de_bai) *</label>
                 <textarea
                   className="nnn-input nnn-input-wide"
-                  rows={10}
-                  style={{ minHeight: 225, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}
+                  rows={2}
+                  style={{ lineHeight: 1.5, resize: 'vertical' }}
                   value={editForm.prompt}
                   onChange={e => setEditForm(prev => ({ ...prev, prompt: e.target.value }))}
                 />
               </div>
 
               <div className="nnn-form-row">
-                <label>Dữ liệu phương án (du_lieu_phuong_an)</label>
-                <textarea
-                  className="nnn-input nnn-input-wide"
-                  rows={10}
-                  style={{ minHeight: 225, lineHeight: 1.65, whiteSpace: 'pre-wrap', fontFamily: 'Consolas, monospace' }}
-                  value={editForm.optionsJson}
-                  onChange={e => setEditForm(prev => ({ ...prev, optionsJson: e.target.value }))}
-                />
-              </div>
-
-              <div className="nnn-form-row">
-                <label>Đáp án chuẩn (dap_an_chuan) *</label>
-                <textarea
-                  className="nnn-input nnn-input-wide"
-                  rows={10}
-                  style={{ minHeight: 225, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}
-                  value={editForm.answer}
-                  onChange={e => setEditForm(prev => ({ ...prev, answer: e.target.value }))}
-                />
+                <label>Ngữ liệu phương án (du_lieu_phuong_an)</label>
+                <PhuongAnMenuInput value={editPhuongAn} onChange={setEditPhuongAn} />
               </div>
 
               <div className="nnn-form-row">
                 <label>Giải thích đáp án / Chú thích (chu_thich)</label>
                 <textarea
                   className="nnn-input nnn-input-wide"
-                  rows={10}
-                  style={{ minHeight: 225, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}
+                  rows={2}
+                  style={{ lineHeight: 1.5, resize: 'vertical' }}
                   value={editForm.explain}
                   onChange={e => setEditForm(prev => ({ ...prev, explain: e.target.value }))}
                 />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                <div className="nnn-form-row">
+                  <label>Âm thanh (am_thanh)</label>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      className="nnn-input nnn-input-wide"
+                      placeholder="/uploads/... hoặc https://..."
+                      value={editForm.amThanh}
+                      onChange={e => setEditForm(prev => ({ ...prev, amThanh: e.target.value }))}
+                    />
+                    <label className="nnn-btn" style={{ cursor: 'pointer', whiteSpace: 'nowrap', margin: 0 }}>
+                      {uploadingField === 'edit-audio' ? '⏳...' : '📁 Tải file'}
+                      <input
+                        type="file"
+                        accept="audio/*"
+                        style={{ display: 'none' }}
+                        onChange={e => handleUploadMedia(e.target.files?.[0] || null, 'edit-audio')}
+                      />
+                    </label>
+                  </div>
+                  {editForm.amThanh && (
+                    <audio controls src={resolveMediaUrl(editForm.amThanh)} style={{ height: 34, marginTop: 6, width: '100%' }} />
+                  )}
+                </div>
+
+                <div className="nnn-form-row">
+                  <label>Hình ảnh (hinh_anh)</label>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      className="nnn-input nnn-input-wide"
+                      placeholder="/uploads/... hoặc https://..."
+                      value={editForm.hinhAnh}
+                      onChange={e => setEditForm(prev => ({ ...prev, hinhAnh: e.target.value }))}
+                    />
+                    <label className="nnn-btn" style={{ cursor: 'pointer', whiteSpace: 'nowrap', margin: 0 }}>
+                      {uploadingField === 'edit-image' ? '⏳...' : '📁 Tải file'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        style={{ display: 'none' }}
+                        onChange={e => handleUploadMedia(e.target.files?.[0] || null, 'edit-image')}
+                      />
+                    </label>
+                  </div>
+                  {editForm.hinhAnh && (editForm.hinhAnh.includes('/') || editForm.hinhAnh.startsWith('data:')) && (
+                    <img
+                      src={resolveMediaUrl(editForm.hinhAnh)}
+                      alt="Preview"
+                      style={{ maxHeight: 100, maxWidth: 180, objectFit: 'contain', borderRadius: 8, border: '1px solid #cbd5e1', marginTop: 6 }}
+                    />
+                  )}
+                </div>
               </div>
             </div>
             <div className="nnn-modal-footer">
@@ -1184,48 +1536,60 @@ export default function ExerciseAdminManager({
       {/* ── MODAL: THÊM CÂU HỎI MỚI ── */}
       {createModalOpen && (
         <div className="nnn-modal-overlay" onClick={() => setCreateModalOpen(false)}>
-          <div className="nnn-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 880, width: '95vw' }}>
+          <div className="nnn-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 740, width: '94vw' }}>
             <div className="nnn-modal-header">
               <h3>＋ Thêm câu hỏi mới vào {title}</h3>
               <button className="nnn-modal-close" onClick={() => setCreateModalOpen(false)}>✕</button>
             </div>
             <div className="nnn-modal-body">
-              <div className="nnn-form-row">
-                <label>Chọn dạng bài tập *</label>
-                <select
-                  className="nnn-input nnn-input-wide"
-                  value={createForm.kindType}
-                  onChange={e => setCreateForm(prev => ({ ...prev, kindType: e.target.value as any }))}
-                >
-                  <option value="mcq">Trắc nghiệm (MCQ A/B/C/D)</option>
-                  <option value="fill">Điền từ vào chỗ trống</option>
-                  <option value="grammar">Ngữ pháp (Sắp xếp / Viết câu)</option>
-                  <option value="dialogue">Hội thoại giao tiếp</option>
-                  <option value="listening">Nghe & Điền từ</option>
-                </select>
-              </div>
-
-              {createForm.kindType === 'mcq' && (
+              <div style={{ display: 'grid', gridTemplateColumns: createForm.kindType === 'mcq' ? '1fr 1fr 1fr' : '1fr 1fr', gap: 12 }}>
                 <div className="nnn-form-row">
-                  <label>Nhóm câu hỏi</label>
+                  <label>Chọn dạng bài tập *</label>
                   <select
                     className="nnn-input nnn-input-wide"
-                    value={createForm.group}
-                    onChange={e => setCreateForm(prev => ({ ...prev, group: e.target.value }))}
+                    value={createForm.kindType}
+                    onChange={e => setCreateForm(prev => ({ ...prev, kindType: e.target.value as any }))}
                   >
-                    <option value="Từ vựng">Từ vựng</option>
-                    <option value="Ngữ pháp">Ngữ pháp</option>
-                    <option value="Phát âm – Thanh điệu">Phát âm – Thanh điệu</option>
+                    <option value="mcq">Trắc nghiệm (MCQ A/B/C/D)</option>
+                    <option value="fill">Điền từ vào chỗ trống</option>
+                    <option value="grammar">Ngữ pháp (Sắp xếp / Viết câu)</option>
+                    <option value="dialogue">Hội thoại giao tiếp</option>
+                    <option value="listening">Nghe & Điền từ</option>
                   </select>
                 </div>
-              )}
+
+                {createForm.kindType === 'mcq' && (
+                  <div className="nnn-form-row">
+                    <label>Nhóm câu hỏi</label>
+                    <select
+                      className="nnn-input nnn-input-wide"
+                      value={createForm.group}
+                      onChange={e => setCreateForm(prev => ({ ...prev, group: e.target.value }))}
+                    >
+                      <option value="Từ vựng">Từ vựng</option>
+                      <option value="Ngữ pháp">Ngữ pháp</option>
+                      <option value="Phát âm – Thanh điệu">Phát âm – Thanh điệu</option>
+                    </select>
+                  </div>
+                )}
+
+                <div className="nnn-form-row">
+                  <label>Đáp án chuẩn (dap_an_chuan) *</label>
+                  <input
+                    className="nnn-input nnn-input-wide"
+                    placeholder={createForm.kindType === 'mcq' ? 'vd: A' : 'vd: từ hoặc câu đáp án đúng'}
+                    value={createForm.answer}
+                    onChange={e => setCreateForm(prev => ({ ...prev, answer: e.target.value }))}
+                  />
+                </div>
+              </div>
 
               <div className="nnn-form-row">
                 <label>Nội dung câu hỏi / Đề bài (de_bai) *</label>
                 <textarea
                   className="nnn-input nnn-input-wide"
-                  rows={10}
-                  style={{ minHeight: 225, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}
+                  rows={2}
+                  style={{ lineHeight: 1.5, resize: 'vertical' }}
                   placeholder="Nhập nội dung câu hỏi hoặc câu văn có ___"
                   value={createForm.question}
                   onChange={e => setCreateForm(prev => ({ ...prev, question: e.target.value }))}
@@ -1233,38 +1597,74 @@ export default function ExerciseAdminManager({
               </div>
 
               <div className="nnn-form-row">
-                <label>Danh sách phương án / Dữ liệu (du_lieu_phuong_an)</label>
-                <textarea
-                  className="nnn-input nnn-input-wide"
-                  rows={10}
-                  style={{ minHeight: 225, lineHeight: 1.65, whiteSpace: 'pre-wrap', fontFamily: 'Consolas, monospace' }}
-                  value={createForm.optionsStr}
-                  onChange={e => setCreateForm(prev => ({ ...prev, optionsStr: e.target.value }))}
-                />
-              </div>
-
-              <div className="nnn-form-row">
-                <label>Đáp án chuẩn (dap_an_chuan) *</label>
-                <textarea
-                  className="nnn-input nnn-input-wide"
-                  rows={10}
-                  style={{ minHeight: 225, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}
-                  placeholder={createForm.kindType === 'mcq' ? 'vd: A' : 'vd: từ hoặc câu đáp án đúng'}
-                  value={createForm.answer}
-                  onChange={e => setCreateForm(prev => ({ ...prev, answer: e.target.value }))}
-                />
+                <label>Ngữ liệu phương án (du_lieu_phuong_an)</label>
+                <PhuongAnMenuInput value={createPhuongAn} onChange={setCreatePhuongAn} />
               </div>
 
               <div className="nnn-form-row">
                 <label>Gợi ý / Giải thích đáp án (chu_thich)</label>
                 <textarea
                   className="nnn-input nnn-input-wide"
-                  rows={10}
-                  style={{ minHeight: 225, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}
+                  rows={2}
+                  style={{ lineHeight: 1.5, resize: 'vertical' }}
                   placeholder="Gợi ý thêm cho học viên khi làm bài"
                   value={createForm.explain}
                   onChange={e => setCreateForm(prev => ({ ...prev, explain: e.target.value }))}
                 />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                <div className="nnn-form-row">
+                  <label>Âm thanh (am_thanh)</label>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      className="nnn-input nnn-input-wide"
+                      placeholder="/uploads/... hoặc https://..."
+                      value={createForm.amThanh}
+                      onChange={e => setCreateForm(prev => ({ ...prev, amThanh: e.target.value }))}
+                    />
+                    <label className="nnn-btn" style={{ cursor: 'pointer', whiteSpace: 'nowrap', margin: 0 }}>
+                      {uploadingField === 'create-audio' ? '⏳...' : '📁 Tải file'}
+                      <input
+                        type="file"
+                        accept="audio/*"
+                        style={{ display: 'none' }}
+                        onChange={e => handleUploadMedia(e.target.files?.[0] || null, 'create-audio')}
+                      />
+                    </label>
+                  </div>
+                  {createForm.amThanh && (
+                    <audio controls src={resolveMediaUrl(createForm.amThanh)} style={{ height: 34, marginTop: 6, width: '100%' }} />
+                  )}
+                </div>
+
+                <div className="nnn-form-row">
+                  <label>Hình ảnh (hinh_anh)</label>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      className="nnn-input nnn-input-wide"
+                      placeholder="/uploads/... hoặc https://..."
+                      value={createForm.hinhAnh}
+                      onChange={e => setCreateForm(prev => ({ ...prev, hinhAnh: e.target.value }))}
+                    />
+                    <label className="nnn-btn" style={{ cursor: 'pointer', whiteSpace: 'nowrap', margin: 0 }}>
+                      {uploadingField === 'create-image' ? '⏳...' : '📁 Tải file'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        style={{ display: 'none' }}
+                        onChange={e => handleUploadMedia(e.target.files?.[0] || null, 'create-image')}
+                      />
+                    </label>
+                  </div>
+                  {createForm.hinhAnh && (createForm.hinhAnh.includes('/') || createForm.hinhAnh.startsWith('data:')) && (
+                    <img
+                      src={resolveMediaUrl(createForm.hinhAnh)}
+                      alt="Preview"
+                      style={{ maxHeight: 100, maxWidth: 180, objectFit: 'contain', borderRadius: 8, border: '1px solid #cbd5e1', marginTop: 6 }}
+                    />
+                  )}
+                </div>
               </div>
             </div>
             <div className="nnn-modal-footer">

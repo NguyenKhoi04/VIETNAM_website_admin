@@ -71,7 +71,7 @@ export default function TongQuanNNN() {
                     </td>
                     <td>Tuần {s.week}</td>
                     <td><strong>50 câu</strong></td>
-                    <td><span className="status-badge status-active">● Hoạt động</span></td>
+                    <td><span className="status-badge status-active">Mở</span></td>
                   </tr>
                 ))}
               </tbody>

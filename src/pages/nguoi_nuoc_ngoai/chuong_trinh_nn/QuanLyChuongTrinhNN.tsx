@@ -507,7 +507,7 @@ export default function QuanLyChuongTrinhNN({
                   <th style={{ minWidth: '220px' }}>Trọng tâm / Tình huống</th>
                   <th style={{ width: '80px', textAlign: 'center' }}>Cấp độ</th>
                   <th style={{ width: '100px', textAlign: 'center' }}>6 Kỹ năng</th>
-                  <th style={{ width: '90px', textAlign: 'center' }}>Trạng thái</th>
+                  <th style={{ width: '130px', textAlign: 'center' }}>Trạng thái</th>
                   <th style={{ width: '160px', textAlign: 'center' }}>Thao tác</th>
                 </tr>
               </thead>
@@ -560,14 +560,19 @@ export default function QuanLyChuongTrinhNN({
 
                     {/* Toggle trạng thái */}
                     <td style={{ textAlign: 'center' }}>
-                      <label className="nnn-toggle-switch">
-                        <input
-                          type="checkbox"
-                          checked={item.trang_thai === 1}
-                          onChange={() => toggleStatus(item)}
-                        />
-                        <span className="nnn-slider"></span>
-                      </label>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <label className="nnn-toggle-switch" title={Number(item.trang_thai) === 1 ? 'Mở' : 'Đóng'}>
+                          <input
+                            type="checkbox"
+                            checked={Number(item.trang_thai) === 1}
+                            onChange={() => toggleStatus(item)}
+                          />
+                          <span className="nnn-slider"></span>
+                        </label>
+                        <span className={`status-badge ${Number(item.trang_thai) === 1 ? 'status-active' : 'status-inactive'}`}>
+                          {Number(item.trang_thai) === 1 ? 'Mở' : 'Đóng'}
+                        </span>
+                      </div>
                     </td>
 
                     {/* Nút Sửa / Xóa */}
@@ -712,10 +717,10 @@ export default function QuanLyChuongTrinhNN({
                   <select
                     className="nnn-input nnn-input-wide"
                     value={form.trang_thai}
-                    onChange={e => setForm(p => ({ ...p, trang_thai: Number(e.target.value) || 1 }))}
+                    onChange={e => setForm(p => ({ ...p, trang_thai: Number(e.target.value) }))}
                   >
-                    <option value={1}>● Bật / Đang kích hoạt</option>
-                    <option value={0}>○ Tắt / Đang ẩn</option>
+                    <option value={1}>Mở</option>
+                    <option value={0}>Đóng</option>
                   </select>
                 </div>
               </div>

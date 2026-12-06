@@ -12,7 +12,7 @@ export default function CauHoiNnSqlPage() {
       tableName="cau_hoi_nn"
       title="Ngân hàng Câu hỏi Người nước ngoài"
       icon="📝"
-      description="Kết nối trực tiếp bảng cau_hoi_nn trong MySQL. Các cột de_bai, du_lieu_phuong_an, dap_an_chuan, chu_thich hiển thị ô to rộng dài có xuống dòng (>= 10 dòng) giúp đọc & chỉnh sửa dễ dàng."
+      description="Kết nối trực tiếp bảng cau_hoi_nn trong MySQL đầy đủ các cột: Đề bài (de_bai), Phương án (du_lieu_phuong_an), Đáp án chuẩn (dap_an_chuan), Âm thanh (am_thanh), Hình ảnh (hinh_anh) và Chú thích (chu_thich)."
       primaryKey="id"
       defaultPageSize={10}
       filters={[
@@ -32,8 +32,8 @@ export default function CauHoiNnSqlPage() {
           key: 'hien_thi',
           label: 'Trạng thái',
           options: [
-            { value: 1, label: 'Đang hiển thị (1)' },
-            { value: 0, label: 'Đang ẩn (0)' },
+            { value: 1, label: 'Mở' },
+            { value: 0, label: 'Đóng' },
           ],
         },
       ]}
@@ -63,71 +63,60 @@ export default function CauHoiNnSqlPage() {
         },
         {
           key: 'phan_loai_phu',
-          label: 'Phân loại phụ / Nhóm',
+          label: 'Phân loại phụ',
           sqlType: 'varchar(100)',
-          type: 'textarea',
-          longText: true,
-          rows: 10,
-          minWidth: 260,
-          placeholder: 'vd: Từ vựng, Ngữ pháp, Kéo thả từ, Đặt bàn ăn...',
+          type: 'text',
+          placeholder: 'vd: Từ vựng, Ngữ pháp, Kéo thả từ...',
         },
         {
           key: 'de_bai',
-          label: 'Đề bài / Nội dung câu hỏi',
+          label: 'Đề bài',
           sqlType: 'text',
           type: 'textarea',
           longText: true,
-          rows: 12,
-          minWidth: 420,
           required: true,
-          placeholder: 'Nhập nội dung đề bài câu hỏi đầy đủ (tự động xuống dòng >= 10 dòng)...',
+          placeholder: 'Nhập nội dung đề bài câu hỏi...',
         },
         {
           key: 'du_lieu_phuong_an',
-          label: 'Dữ liệu phương án chọn (JSON)',
+          label: 'Ngữ liệu phương án',
           sqlType: 'json',
           type: 'json',
           longText: true,
           longBoxVariant: 'json',
-          rows: 14,
-          minWidth: 460,
           required: true,
-          defaultValue: { A: '', B: '', C: '', D: '', E: '' },
+          defaultValue: { A: '', B: '', C: '', D: '' },
           placeholder: '{\n  "A": "Phương án A",\n  "B": "Phương án B",\n  "C": "Phương án C",\n  "D": "Phương án D"\n}',
         },
         {
           key: 'dap_an_chuan',
           label: 'Đáp án chuẩn',
           sqlType: 'varchar(50)',
-          type: 'textarea',
-          longText: true,
-          longBoxVariant: 'answer',
-          rows: 10,
-          minWidth: 340,
+          type: 'text',
           required: true,
           placeholder: 'Nhập đáp án chuẩn (vd: A, hoặc câu/từ đáp án đúng)...',
         },
         {
-          key: 'chu_thich',
-          label: 'Chú thích / Gợi ý giải thích',
-          sqlType: 'varchar(255)',
-          type: 'textarea',
-          longText: true,
-          rows: 10,
-          minWidth: 340,
-          placeholder: 'Giải thích đáp án hoặc gợi ý cho người học...',
-        },
-        {
           key: 'am_thanh',
-          label: 'File Âm thanh',
+          label: 'Âm thanh',
           sqlType: 'varchar(500)',
           type: 'audio',
+          placeholder: '/uploads/... hoặc https://... (file âm thanh mp3/wav)',
         },
         {
           key: 'hinh_anh',
-          label: 'Hình ảnh / Emoji',
+          label: 'Hình ảnh',
           sqlType: 'varchar(500)',
           type: 'image',
+          placeholder: '/uploads/... hoặc https://... (hình ảnh minh họa)',
+        },
+        {
+          key: 'chu_thich',
+          label: 'Chú thích',
+          sqlType: 'varchar(255)',
+          type: 'textarea',
+          longText: true,
+          placeholder: 'Giải thích đáp án hoặc gợi ý cho người học...',
         },
         {
           key: 'hien_thi',

@@ -30,6 +30,14 @@ export default function BaiHocNnSqlPage() {
             { value: 'C2', label: 'C2' },
           ],
         },
+        {
+          key: 'trang_thai',
+          label: 'Trạng thái',
+          options: [
+            { value: 1, label: 'Mở' },
+            { value: 0, label: 'Đóng' },
+          ],
+        },
       ]}
       columns={[
         {

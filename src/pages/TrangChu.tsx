@@ -440,13 +440,16 @@ export default function TrangChu({ sessionUser, onLogoutSession }: TrangChuProps
               {
                 key: "trang_thai",
                 label: "Trạng thái",
-                render: (v) => (
-                  <span
-                    className={`status-badge ${v === "active" ? "status-active" : "status-inactive"}`}
-                  >
-                    {v === "active" ? "● Hiển thị" : "○ Ẩn"}
-                  </span>
-                ),
+                render: (v) => {
+                  const isOpen = Number(v) === 1 || v === "active";
+                  return (
+                    <span
+                      className={`status-badge ${isOpen ? "status-active" : "status-inactive"}`}
+                    >
+                      {isOpen ? "Mở" : "Đóng"}
+                    </span>
+                  );
+                },
               },
             ]}
           />
@@ -469,13 +472,16 @@ export default function TrangChu({ sessionUser, onLogoutSession }: TrangChuProps
               {
                 key: "trang_thai",
                 label: "Trạng thái",
-                render: (v) => (
-                  <span
-                    className={`status-badge ${v === "active" ? "status-active" : "status-inactive"}`}
-                  >
-                    {v === "active" ? "● Hiển thị" : "○ Ẩn"}
-                  </span>
-                ),
+                render: (v) => {
+                  const isOpen = Number(v) === 1 || v === "active";
+                  return (
+                    <span
+                      className={`status-badge ${isOpen ? "status-active" : "status-inactive"}`}
+                    >
+                      {isOpen ? "Mở" : "Đóng"}
+                    </span>
+                  );
+                },
               },
             ]}
           />
@@ -495,13 +501,16 @@ export default function TrangChu({ sessionUser, onLogoutSession }: TrangChuProps
               {
                 key: "trang_thai",
                 label: "Trạng thái",
-                render: (v) => (
-                  <span
-                    className={`status-badge ${v === "active" ? "status-active" : "status-inactive"}`}
-                  >
-                    {v === "active" ? "● Hiển thị" : "○ Ẩn"}
-                  </span>
-                ),
+                render: (v) => {
+                  const isOpen = Number(v) === 1 || v === "active";
+                  return (
+                    <span
+                      className={`status-badge ${isOpen ? "status-active" : "status-inactive"}`}
+                    >
+                      {isOpen ? "Mở" : "Đóng"}
+                    </span>
+                  );
+                },
               },
             ]}
           />
@@ -523,13 +532,16 @@ export default function TrangChu({ sessionUser, onLogoutSession }: TrangChuProps
               {
                 key: "trang_thai",
                 label: "Trạng thái",
-                render: (v) => (
-                  <span
-                    className={`status-badge ${v === "active" ? "status-active" : "status-inactive"}`}
-                  >
-                    {v === "active" ? "● Hoạt động" : "○ Tạm dừng"}
-                  </span>
-                ),
+                render: (v) => {
+                  const isOpen = Number(v) === 1 || v === "active";
+                  return (
+                    <span
+                      className={`status-badge ${isOpen ? "status-active" : "status-inactive"}`}
+                    >
+                      {isOpen ? "Mở" : "Đóng"}
+                    </span>
+                  );
+                },
               },
             ]}
           />

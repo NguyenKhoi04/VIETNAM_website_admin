@@ -391,7 +391,7 @@ export default function TuVungNNN() {
                       onClick={() => toggleStatus(t.id)}
                       title="Bấm để đổi trạng thái"
                     >
-                      {t.trang_thai === 'active' ? '● Hiển thị' : '○ Đang ẩn'}
+                      {t.trang_thai === 'active' ? 'Mở' : 'Đóng'}
                     </button>
                   </td>
                   <td style={{ textAlign: 'center' }}>

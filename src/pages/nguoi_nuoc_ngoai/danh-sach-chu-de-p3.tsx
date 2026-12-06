@@ -565,7 +565,7 @@ export default function DanhSachChuDeP3({ onSelectTopic }: DanhSachChuDeP3Props)
                 <th style={{ width: '80px', textAlign: 'center' }}>Cấp độ</th>
                 <th style={{ width: '100px', textAlign: 'center' }}>Từ vựng</th>
                 <th style={{ width: '100px', textAlign: 'center' }}>Mẫu câu</th>
-                <th style={{ width: '90px', textAlign: 'center' }}>Trạng thái</th>
+                <th style={{ width: '130px', textAlign: 'center' }}>Trạng thái</th>
                 <th style={{ width: '180px', textAlign: 'center' }}>Thao tác</th>
               </tr>
             </thead>
@@ -602,14 +602,19 @@ export default function DanhSachChuDeP3({ onSelectTopic }: DanhSachChuDeP3Props)
                     {t.so_mau_cau} câu
                   </td>
                   <td style={{ textAlign: 'center' }}>
-                    <label className="nnn-toggle-switch" title={t.trang_thai === 'active' ? 'Đang kích hoạt' : 'Đang ẩn'}>
-                      <input
-                        type="checkbox"
-                        checked={t.trang_thai === 'active'}
-                        onChange={() => toggleStatus(t.id)}
-                      />
-                      <span className="nnn-slider"></span>
-                    </label>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <label className="nnn-toggle-switch" title={t.trang_thai === 'active' || Number(t.trang_thai) === 1 ? 'Mở' : 'Đóng'}>
+                        <input
+                          type="checkbox"
+                          checked={t.trang_thai === 'active' || Number(t.trang_thai) === 1}
+                          onChange={() => toggleStatus(t.id)}
+                        />
+                        <span className="nnn-slider"></span>
+                      </label>
+                      <span className={`status-badge ${t.trang_thai === 'active' || Number(t.trang_thai) === 1 ? 'status-active' : 'status-inactive'}`}>
+                        {t.trang_thai === 'active' || Number(t.trang_thai) === 1 ? 'Mở' : 'Đóng'}
+                      </span>
+                    </div>
                   </td>
                   <td>
                     <div className="nnn-action-btn-group" style={{ justifyContent: 'center' }}>
@@ -701,6 +706,13 @@ export default function DanhSachChuDeP3({ onSelectTopic }: DanhSachChuDeP3Props)
                 <div className="nnn-detail-lbl">Quy mô nội dung:</div>
                 <div className="nnn-detail-val">
                   {selectedTopic.so_tu_vung} từ vựng cốt lõi · {selectedTopic.so_mau_cau} mẫu câu mẫu · {selectedTopic.so_bai_tap} câu bài tập
+                </div>
+
+                <div className="nnn-detail-lbl">Trạng thái:</div>
+                <div className="nnn-detail-val">
+                  <span className={`status-badge ${selectedTopic.trang_thai === 'active' || Number(selectedTopic.trang_thai) === 1 ? 'status-active' : 'status-inactive'}`}>
+                    {selectedTopic.trang_thai === 'active' || Number(selectedTopic.trang_thai) === 1 ? 'Mở' : 'Đóng'}
+                  </span>
                 </div>
               </div>
             </div>

@@ -110,9 +110,21 @@ export default function DataTable<T extends object>({
                   </td>
                   {columns.map(col => (
                     <td key={String(col.key)} title={String(row[col.key])}>
-                      {col.render
-                        ? col.render(row[col.key], row)
-                        : String(row[col.key])}
+                      {col.render ? (
+                        col.render(row[col.key], row)
+                      ) : String(col.key) === 'trang_thai' ? (
+                        <span
+                          className={`status-badge ${
+                            Number(row[col.key]) === 1 || row[col.key] === 'active'
+                              ? 'status-active'
+                              : 'status-inactive'
+                          }`}
+                        >
+                          {Number(row[col.key]) === 1 || row[col.key] === 'active' ? 'Mở' : 'Đóng'}
+                        </span>
+                      ) : (
+                        String(row[col.key])
+                      )}
                     </td>
                   ))}
                   <td>

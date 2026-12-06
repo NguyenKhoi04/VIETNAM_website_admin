@@ -1951,26 +1951,29 @@ input {
 .nnn-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,0.3);
+  background: rgba(15, 23, 42, 0.45);
   backdrop-filter: blur(4px);
   z-index: 2000;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 16px;
   animation: fadeIn 0.2s ease;
 }
 
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
 .nnn-modal {
-  background: rgba(255,255,255,0.96);
-  backdrop-filter: blur(20px);
+  background: #ffffff;
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
   width: 100%;
-  max-width: 500px;
+  max-width: 560px;
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   animation: fadeInUp 0.25s ease;
 }
 
@@ -1978,15 +1981,15 @@ input {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 20px;
+  padding: 14px 20px;
   border-bottom: 1px solid var(--border);
-  background: linear-gradient(135deg, rgba(94,184,212,0.08), rgba(168,216,234,0.06));
-  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  background: linear-gradient(135deg, rgba(94,184,212,0.1), rgba(168,216,234,0.08));
+  flex-shrink: 0;
 }
 
-.nnn-modal-header h3 { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+.nnn-modal-header h3 { font-size: 15.5px; font-weight: 700; color: var(--text-primary); margin: 0; }
 .nnn-modal-close {
-  width: 28px; height: 28px;
+  width: 30px; height: 30px;
   border-radius: 50%;
   background: var(--primary-pale);
   color: var(--accent);
@@ -1996,18 +1999,29 @@ input {
   justify-content: center;
   cursor: pointer;
   transition: var(--transition);
+  flex-shrink: 0;
 }
 .nnn-modal-close:hover { background: var(--primary); color: white; }
 
-.nnn-modal-body { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.nnn-modal-body {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
 
 .nnn-form-row { display: flex; flex-direction: column; gap: 5px; }
-.nnn-form-row label { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+.nnn-form-row label { font-size: 12.5px; font-weight: 700; color: var(--text-secondary); }
 
 .nnn-modal-footer {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  padding: 14px 20px;
+  padding: 12px 20px;
   border-top: 1px solid var(--border);
+  background: #f8fafc;
+  flex-shrink: 0;
 }

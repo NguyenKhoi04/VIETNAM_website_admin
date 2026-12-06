@@ -25,6 +25,14 @@ export default function BaiHocPhatAmPhan2Page() {
       filters={[
         { key: 'bai_hoc_id', label: 'Bài học Phần 2', fk: BAI_HOC_PHAT_AM_FK },
         { key: 'ky_nang_id', label: 'Kỹ năng / Tiểu mục', fk: KY_NANG_NN_FK },
+        {
+          key: 'trang_thai',
+          label: 'Trạng thái',
+          options: [
+            { value: 1, label: 'Mở' },
+            { value: 0, label: 'Đóng' },
+          ],
+        },
       ]}
       columns={[
         { key: 'bai_hoc_id', label: 'Bài học Phần 2 (phat_am)', sqlType: 'int', type: 'fk', required: true, fk: BAI_HOC_PHAT_AM_FK },

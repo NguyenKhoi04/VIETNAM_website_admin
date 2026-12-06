@@ -5,6 +5,7 @@
 // ============================================================================
 import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import BASE_URL, { API_ENDPOINTS } from '../config/apiConfig'
+import { SqlPhuongAnField, renderPhuongAnPreview } from './PhuongAnMenuInput'
 import './SqlTableManager.css'
 
 export type SqlFieldType =
@@ -50,6 +51,8 @@ export interface SqlColumnDef {
   defaultValue?: any
   enumOptions?: EnumOption[]
   fk?: ForeignKeyConfig
+  trueLabel?: string
+  falseLabel?: string
 }
 
 export interface SqlFilterDef {
@@ -76,7 +79,12 @@ function resolveMediaUrl(url?: string | null): string {
   if (!url) return ''
   const str = String(url).trim()
   if (!str) return ''
-  if (str.startsWith('http://') || str.startsWith('https://') || str.startsWith('blob:')) {
+  if (
+    str.startsWith('http://') ||
+    str.startsWith('https://') ||
+    str.startsWith('blob:') ||
+    str.startsWith('data:')
+  ) {
     return str
   }
   return `${BASE_URL}${str.startsWith('/') ? '' : '/'}${str}`
@@ -277,6 +285,11 @@ export default function SqlTableManager({
       if (!q) return true
       if (String(row[primaryKey] ?? '').toLowerCase().includes(q)) return true
       return columns.some(col => {
+        if (col.type === 'boolean') {
+          const active = Number(row[col.key]) === 1 || row[col.key] === true
+          const boolLbl = (active ? col.trueLabel || 'Mở' : col.falseLabel || 'Đóng').toLowerCase()
+          if (boolLbl.includes(q)) return true
+        }
         const valStr = formatCellText(row[col.key], col.type === 'json').toLowerCase()
         if (valStr.includes(q)) return true
         if (col.fk) {
@@ -470,6 +483,16 @@ export default function SqlTableManager({
       col.longText || col.type === 'textarea' || col.type === 'json'
 
     if (isLong) {
+      if (col.key === 'du_lieu_phuong_an') {
+        return (
+          <div
+            className="sql-long-cell-box is-json"
+            style={col.minWidth ? { minWidth: Math.min(col.minWidth, 240) } : undefined}
+          >
+            {renderPhuongAnPreview(rawVal)}
+          </div>
+        )
+      }
       const formatted = formatCellText(rawVal, col.type === 'json')
       const variantClass =
         col.longBoxVariant === 'json' || col.type === 'json'
@@ -480,9 +503,62 @@ export default function SqlTableManager({
       return (
         <div
           className={`sql-long-cell-box ${variantClass} ${!formatted ? 'is-empty' : ''}`}
-          style={col.minWidth ? { minWidth: col.minWidth } : undefined}
+          style={col.minWidth ? { minWidth: Math.min(col.minWidth, 240) } : undefined}
         >
           {formatted || '— Trống (NULL) —'}
+        </div>
+      )
+    }
+
+    if (col.type === 'image') {
+      if (rawVal === null || rawVal === undefined || String(rawVal).trim() === '') {
+        return (
+          <span style={{ color: '#94a3b8', fontSize: 11.5, fontStyle: 'italic', whiteSpace: 'nowrap' }}>
+            🖼️ Trống
+          </span>
+        )
+      }
+      const strVal = String(rawVal).trim()
+      const src = resolveMediaUrl(strVal)
+      const isEmojiOrShort = strVal.length <= 6 && !strVal.includes('/') && !strVal.startsWith('data:')
+      if (isEmojiOrShort) {
+        return <span style={{ fontSize: 22 }}>{strVal}</span>
+      }
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          <img
+            src={src}
+            alt={col.label}
+            style={{ width: 60, height: 50, objectFit: 'contain', borderRadius: 6, border: '1px solid #cbd5e1', background: '#f8fafc' }}
+            onError={e => {
+              ;(e.currentTarget as HTMLImageElement).style.display = 'none'
+            }}
+          />
+          {!strVal.startsWith('data:') && (
+            <code style={{ fontSize: 10.5, color: '#64748b', wordBreak: 'break-all', maxWidth: 140 }}>
+              {strVal}
+            </code>
+          )}
+        </div>
+      )
+    }
+
+    if (col.type === 'audio') {
+      if (rawVal === null || rawVal === undefined || String(rawVal).trim() === '') {
+        return (
+          <span style={{ color: '#94a3b8', fontSize: 11.5, fontStyle: 'italic', whiteSpace: 'nowrap' }}>
+            🔇 Trống
+          </span>
+        )
+      }
+      const strVal = String(rawVal).trim()
+      const src = resolveMediaUrl(strVal)
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <audio controls preload="none" src={src} style={{ height: 28, width: 150 }} />
+          <code style={{ fontSize: 10.5, color: '#64748b', wordBreak: 'break-all', maxWidth: 155 }}>
+            {strVal}
+          </code>
         </div>
       )
     }
@@ -495,7 +571,7 @@ export default function SqlTableManager({
       const active = Number(rawVal) === 1 || rawVal === true
       return (
         <span className={`status-badge ${active ? 'status-active' : 'status-inactive'}`}>
-          {active ? '● Bật (1)' : '○ Tắt (0)'}
+          {active ? col.trueLabel || 'Mở' : col.falseLabel || 'Đóng'}
         </span>
       )
     }
@@ -511,41 +587,6 @@ export default function SqlTableManager({
         <div className="sql-fk-box">
           <span className="sql-fk-id">#{String(rawVal)}</span>
           {lbl && <span className="sql-fk-label">{lbl}</span>}
-        </div>
-      )
-    }
-
-    if (col.type === 'image') {
-      const src = resolveMediaUrl(String(rawVal))
-      const isEmojiOrShort = String(rawVal).length <= 6 && !String(rawVal).includes('/')
-      if (isEmojiOrShort) {
-        return <span style={{ fontSize: 24 }}>{String(rawVal)}</span>
-      }
-      return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 110 }}>
-          <img
-            src={src}
-            alt={col.label}
-            style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 8, border: '1px solid #cbd5e1' }}
-            onError={e => {
-              ;(e.currentTarget as HTMLImageElement).style.display = 'none'
-            }}
-          />
-          <code style={{ fontSize: 11, color: '#64748b', wordBreak: 'break-all', maxWidth: 180 }}>
-            {String(rawVal)}
-          </code>
-        </div>
-      )
-    }
-
-    if (col.type === 'audio') {
-      const src = resolveMediaUrl(String(rawVal))
-      return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 210 }}>
-          <audio controls preload="none" src={src} style={{ height: 32, width: 200 }} />
-          <code style={{ fontSize: 11, color: '#64748b', wordBreak: 'break-all', maxWidth: 220 }}>
-            {String(rawVal)}
-          </code>
         </div>
       )
     }
@@ -581,12 +622,12 @@ export default function SqlTableManager({
     const isReadOnly = modalMode === 'detail' || !!col.readOnly || fixedObj[col.key] !== undefined
     const val = formState[col.key] ?? ''
     const isLong = col.longText || col.type === 'textarea' || col.type === 'json'
-    const rowCount = Math.max(10, col.rows || 12)
+    const rowCount = col.type === 'json' ? 5 : 3
 
     return (
       <div
         key={col.key}
-        className={`sql-form-field ${isLong ? 'full-width' : ''}`}
+        className={`sql-form-field ${col.type === 'json' ? 'full-width' : ''}`}
       >
         <div className="sql-form-label-row">
           <label className="sql-form-label">
@@ -596,7 +637,7 @@ export default function SqlTableManager({
               <span style={{ color: '#ef4444', marginLeft: 4 }}>*</span>
             )}
           </label>
-          {col.type === 'json' && !isReadOnly && (
+          {col.type === 'json' && col.key !== 'du_lieu_phuong_an' && !isReadOnly && (
             <button
               type="button"
               className="sql-btn"
@@ -608,7 +649,14 @@ export default function SqlTableManager({
           )}
         </div>
 
-        {isLong ? (
+        {col.key === 'du_lieu_phuong_an' ? (
+          <SqlPhuongAnField
+            key={`${modalMode}-${activeRow?.[primaryKey] ?? 'new'}`}
+            initialRaw={val}
+            disabled={isReadOnly}
+            onChangeJson={jsonStr => setFormState(prev => ({ ...prev, [col.key]: jsonStr }))}
+          />
+        ) : isLong ? (
           <textarea
             rows={rowCount}
             className={`sql-textarea-large ${col.type === 'json' ? 'is-json-input' : ''}`}
@@ -629,8 +677,8 @@ export default function SqlTableManager({
             disabled={isReadOnly}
             onChange={e => setFormState(prev => ({ ...prev, [col.key]: Number(e.target.value) }))}
           >
-            <option value={1}>1 – Bật / Hoạt động / Đúng</option>
-            <option value={0}>0 – Tắt / Ẩn / Sai</option>
+            <option value={1}>{col.trueLabel || 'Mở'}</option>
+            <option value={0}>{col.falseLabel || 'Đóng'}</option>
           </select>
         ) : col.type === 'enum' && col.enumOptions ? (
           <select
@@ -694,7 +742,7 @@ export default function SqlTableManager({
                 </label>
               )}
             </div>
-            {val && col.type === 'image' && String(val).includes('/') && (
+            {val && col.type === 'image' && (String(val).includes('/') || String(val).startsWith('data:')) && (
               <img
                 src={resolveMediaUrl(String(val))}
                 alt="Preview"
@@ -832,7 +880,7 @@ export default function SqlTableManager({
                 {columns.map(col => (
                   <th
                     key={col.key}
-                    style={col.minWidth ? { minWidth: col.minWidth } : undefined}
+                    style={col.minWidth ? { minWidth: Math.min(col.minWidth, 240) } : undefined}
                   >
                     {col.label}
                     <span className="sql-col-sub">
