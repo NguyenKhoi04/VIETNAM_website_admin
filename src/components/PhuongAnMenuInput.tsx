@@ -176,7 +176,7 @@ export function parsePhuongAnToState(raw: any): PhuongAnEditorState {
     }
 
     // Trường hợp { text: '...' }
-    if (keys.length === 1 && typeof parsed.text === 'string') {
+    if (typeof parsed.text === 'string') {
       return {
         mode: 'manual',
         manualText: parsed.text,
@@ -184,10 +184,55 @@ export function parsePhuongAnToState(raw: any): PhuongAnEditorState {
       }
     }
 
-    // Còn lại (bank, words, lines, sentence...) -> mở ở chế độ Điền tay
+    // Chuyển dữ liệu JSON cũ (sentence, lines, words, bank, letters...) sang văn bản thuần dễ sửa/xóa cho ô Điền tay
+    if (typeof parsed.sentence === 'string' && parsed.sentence.trim() !== '') {
+      return {
+        mode: 'manual',
+        manualText: parsed.sentence,
+        options: defaultOpts,
+      }
+    }
+
+    if (Array.isArray(parsed.lines) && parsed.lines.length > 0) {
+      const linesText = parsed.lines
+        .map((l: any) => (l && l.speaker ? `${l.speaker}: ${l.text ?? ''}` : String(l?.text ?? l ?? '')))
+        .filter(Boolean)
+        .join('\n')
+      return {
+        mode: 'manual',
+        manualText: linesText,
+        options: defaultOpts,
+      }
+    }
+
+    if (Array.isArray(parsed.words) && parsed.words.length > 0) {
+      return {
+        mode: 'manual',
+        manualText: parsed.words.join(' / '),
+        options: defaultOpts,
+      }
+    }
+
+    if (Array.isArray(parsed.bank) && parsed.bank.length > 0) {
+      return {
+        mode: 'manual',
+        manualText: parsed.bank.join(', '),
+        options: defaultOpts,
+      }
+    }
+
+    if (Array.isArray(parsed.letters) && parsed.letters.length > 0) {
+      return {
+        mode: 'manual',
+        manualText: parsed.letters.join(', '),
+        options: defaultOpts,
+      }
+    }
+
+    // Nếu chỉ là object rỗng { bank: [], letters: [], words: [], options: [], images: [] } -> để ô Điền tay trống sạch
     return {
       mode: 'manual',
-      manualText: JSON.stringify(parsed, null, 2),
+      manualText: '',
       options: defaultOpts,
     }
   }
@@ -200,15 +245,7 @@ export function parsePhuongAnToState(raw: any): PhuongAnEditorState {
  */
 export function serializePhuongAnState(state: PhuongAnEditorState): any {
   if (state.mode === 'manual') {
-    const trimmed = state.manualText.trim()
-    if (!trimmed) return { mode: 'manual', text: '' }
-    try {
-      const parsed = JSON.parse(trimmed)
-      if (parsed && typeof parsed === 'object') return parsed
-    } catch {
-      // không phải JSON -> lưu text điền tay
-    }
-    return { mode: 'manual', text: trimmed }
+    return { mode: 'manual', text: state.manualText.trim() }
   }
 
   if (state.mode === 'abcd') {

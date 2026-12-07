@@ -975,16 +975,21 @@ app.put('/api/bai-hoc-nn/:id', (req, res) => {
     roadmap_y,
   } = req.body;
 
+  const hasTenBaiVn = Object.prototype.hasOwnProperty.call(req.body, 'ten_bai_vn');
+  const hasTenBaiEn = Object.prototype.hasOwnProperty.call(req.body, 'ten_bai_en');
+  const hasMoTaVn = Object.prototype.hasOwnProperty.call(req.body, 'mo_ta_vn');
+  const hasMoTaEn = Object.prototype.hasOwnProperty.call(req.body, 'mo_ta_en');
+
   const sql = `
     UPDATE bai_hoc_nn SET 
       loai_phan = COALESCE(?, loai_phan),
       ma_bai = COALESCE(?, ma_bai),
       bo_bai = COALESCE(?, bo_bai),
       so_bai = COALESCE(?, so_bai),
-      ten_bai_vn = COALESCE(?, ten_bai_vn),
-      ten_bai_en = COALESCE(?, ten_bai_en),
-      mo_ta_vn = ?,
-      mo_ta_en = ?,
+      ten_bai_vn = IF(? = 1, ?, ten_bai_vn),
+      ten_bai_en = IF(? = 1, ?, ten_bai_en),
+      mo_ta_vn = IF(? = 1, ?, mo_ta_vn),
+      mo_ta_en = IF(? = 1, ?, mo_ta_en),
       cap_do = COALESCE(?, cap_do),
       thu_tu = COALESCE(?, thu_tu),
       trang_thai = COALESCE(?, trang_thai),
@@ -994,15 +999,19 @@ app.put('/api/bai-hoc-nn/:id', (req, res) => {
   `;
 
   const params = [
-    loai_phan,
-    ma_bai,
+    loai_phan ?? null,
+    ma_bai ?? null,
     bo_bai !== undefined ? Number(bo_bai) : null,
     so_bai !== undefined ? Number(so_bai) : null,
-    ten_bai_vn,
-    ten_bai_en,
-    mo_ta_vn,
-    mo_ta_en,
-    cap_do,
+    hasTenBaiVn ? 1 : 0,
+    ten_bai_vn ?? '',
+    hasTenBaiEn ? 1 : 0,
+    ten_bai_en ?? '',
+    hasMoTaVn ? 1 : 0,
+    mo_ta_vn || null,
+    hasMoTaEn ? 1 : 0,
+    mo_ta_en || null,
+    cap_do ?? null,
     thu_tu !== undefined ? Number(thu_tu) : null,
     trang_thai !== undefined ? Number(trang_thai) : null,
     roadmap_x !== undefined ? Number(roadmap_x) : null,
@@ -1062,18 +1071,35 @@ app.post('/api/phan-bai-nn', (req, res) => {
 
 app.put('/api/phan-bai-nn/:id', (req, res) => {
   const { so_phan, ten_phan_vn, ten_phan_en, noi_dung } = req.body;
+  const hasTenVn = Object.prototype.hasOwnProperty.call(req.body, 'ten_phan_vn');
+  const hasTenEn = Object.prototype.hasOwnProperty.call(req.body, 'ten_phan_en');
+  const hasNoiDung = Object.prototype.hasOwnProperty.call(req.body, 'noi_dung');
+
   const sql = `
     UPDATE phan_bai_nn SET
       so_phan = COALESCE(?, so_phan),
-      ten_phan_vn = COALESCE(?, ten_phan_vn),
-      ten_phan_en = COALESCE(?, ten_phan_en),
-      noi_dung = COALESCE(?, noi_dung)
+      ten_phan_vn = IF(? = 1, ?, ten_phan_vn),
+      ten_phan_en = IF(? = 1, ?, ten_phan_en),
+      noi_dung = IF(? = 1, ?, noi_dung)
     WHERE id = ?
   `;
-  db.query(sql, [so_phan, ten_phan_vn, ten_phan_en, noi_dung, req.params.id], (err) => {
-    if (err) return res.status(500).json({ error: err.message });
-    res.json({ message: 'Cập nhật phần bài thành công!' });
-  });
+  db.query(
+    sql,
+    [
+      so_phan !== undefined ? Number(so_phan) : null,
+      hasTenVn ? 1 : 0,
+      ten_phan_vn ?? '',
+      hasTenEn ? 1 : 0,
+      ten_phan_en ?? '',
+      hasNoiDung ? 1 : 0,
+      noi_dung ?? '',
+      req.params.id,
+    ],
+    (err) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json({ message: 'Cập nhật phần bài thành công!' });
+    }
+  );
 });
 
 app.delete('/api/phan-bai-nn/:id', (req, res) => {
@@ -1143,8 +1169,13 @@ app.post('/api/bai-tap-ky-nang', upload.fields([{ name: 'am_thanh' }, { name: 'h
 
 app.put('/api/bai-tap-ky-nang/:id', upload.fields([{ name: 'am_thanh' }, { name: 'hinh_anh' }]), (req, res) => {
   const { bai_hoc_id, ky_nang_id, tu_tv, goi_y, thu_tu } = req.body;
-  let am_thanh = req.body.am_thanh;
-  let hinh_anh = req.body.hinh_anh;
+  const hasTuTv = Object.prototype.hasOwnProperty.call(req.body, 'tu_tv');
+  const hasGoiY = Object.prototype.hasOwnProperty.call(req.body, 'goi_y');
+  const hasAmThanh = Object.prototype.hasOwnProperty.call(req.body, 'am_thanh') || Boolean(req.files && req.files['am_thanh']);
+  const hasHinhAnh = Object.prototype.hasOwnProperty.call(req.body, 'hinh_anh') || Boolean(req.files && req.files['hinh_anh']);
+
+  let am_thanh = req.body.am_thanh || null;
+  let hinh_anh = req.body.hinh_anh || null;
   if (req.files && req.files['am_thanh']) am_thanh = `/uploads/${req.files['am_thanh'][0].filename}`;
   if (req.files && req.files['hinh_anh']) hinh_anh = `/uploads/${req.files['hinh_anh'][0].filename}`;
 
@@ -1152,16 +1183,29 @@ app.put('/api/bai-tap-ky-nang/:id', upload.fields([{ name: 'am_thanh' }, { name:
     UPDATE bai_tap_ky_nang SET
       bai_hoc_id = COALESCE(?, bai_hoc_id),
       ky_nang_id = COALESCE(?, ky_nang_id),
-      tu_tv = COALESCE(?, tu_tv),
-      goi_y = ?,
-      am_thanh = COALESCE(?, am_thanh),
-      hinh_anh = COALESCE(?, hinh_anh),
+      tu_tv = IF(? = 1, ?, tu_tv),
+      goi_y = IF(? = 1, ?, goi_y),
+      am_thanh = IF(? = 1, ?, am_thanh),
+      hinh_anh = IF(? = 1, ?, hinh_anh),
       thu_tu = COALESCE(?, thu_tu)
     WHERE id = ?
   `;
   db.query(
     sql,
-    [bai_hoc_id, ky_nang_id, tu_tv, goi_y, am_thanh, hinh_anh, thu_tu, req.params.id],
+    [
+      bai_hoc_id ?? null,
+      ky_nang_id ?? null,
+      hasTuTv ? 1 : 0,
+      tu_tv ?? '',
+      hasGoiY ? 1 : 0,
+      goi_y || null,
+      hasAmThanh ? 1 : 0,
+      am_thanh,
+      hasHinhAnh ? 1 : 0,
+      hinh_anh,
+      thu_tu ?? null,
+      req.params.id,
+    ],
     (err) => {
       if (err) return res.status(500).json({ error: err.message });
       res.json({ message: 'Cập nhật bài tập kỹ năng thành công!' });
@@ -1214,26 +1258,47 @@ app.post('/api/tu-vung', upload.fields([{ name: 'am_thanh' }, { name: 'hinh_anh'
 
 app.put('/api/tu-vung/:id', upload.fields([{ name: 'am_thanh' }, { name: 'hinh_anh' }]), (req, res) => {
   const { bai_hoc_id, tu_tv, loai_tu, nghia_en, vi_du, thu_tu } = req.body;
-  let am_thanh = req.body.am_thanh;
-  let hinh_anh = req.body.hinh_anh;
+  const hasTuTv = Object.prototype.hasOwnProperty.call(req.body, 'tu_tv');
+  const hasNghiaEn = Object.prototype.hasOwnProperty.call(req.body, 'nghia_en');
+  const hasViDu = Object.prototype.hasOwnProperty.call(req.body, 'vi_du');
+  const hasAmThanh = Object.prototype.hasOwnProperty.call(req.body, 'am_thanh') || Boolean(req.files && req.files['am_thanh']);
+  const hasHinhAnh = Object.prototype.hasOwnProperty.call(req.body, 'hinh_anh') || Boolean(req.files && req.files['hinh_anh']);
+
+  let am_thanh = req.body.am_thanh || null;
+  let hinh_anh = req.body.hinh_anh || null;
   if (req.files && req.files['am_thanh']) am_thanh = `/uploads/${req.files['am_thanh'][0].filename}`;
   if (req.files && req.files['hinh_anh']) hinh_anh = `/uploads/${req.files['hinh_anh'][0].filename}`;
 
   const sql = `
     UPDATE tu_vung SET
       bai_hoc_id = COALESCE(?, bai_hoc_id),
-      tu_tv = COALESCE(?, tu_tv),
+      tu_tv = IF(? = 1, ?, tu_tv),
       loai_tu = COALESCE(?, loai_tu),
-      nghia_en = COALESCE(?, nghia_en),
-      am_thanh = COALESCE(?, am_thanh),
-      hinh_anh = COALESCE(?, hinh_anh),
-      vi_du = ?,
+      nghia_en = IF(? = 1, ?, nghia_en),
+      am_thanh = IF(? = 1, ?, am_thanh),
+      hinh_anh = IF(? = 1, ?, hinh_anh),
+      vi_du = IF(? = 1, ?, vi_du),
       thu_tu = COALESCE(?, thu_tu)
     WHERE id = ?
   `;
   db.query(
     sql,
-    [bai_hoc_id, tu_tv, loai_tu, nghia_en, am_thanh, hinh_anh, vi_du, thu_tu, req.params.id],
+    [
+      bai_hoc_id ?? null,
+      hasTuTv ? 1 : 0,
+      tu_tv ?? '',
+      loai_tu ?? null,
+      hasNghiaEn ? 1 : 0,
+      nghia_en ?? '',
+      hasAmThanh ? 1 : 0,
+      am_thanh,
+      hasHinhAnh ? 1 : 0,
+      hinh_anh,
+      hasViDu ? 1 : 0,
+      vi_du || null,
+      thu_tu ?? null,
+      req.params.id,
+    ],
     (err) => {
       if (err) return res.status(500).json({ error: err.message });
       res.json({ message: 'Cập nhật từ vựng thành công!' });
@@ -1347,6 +1412,11 @@ app.put('/api/cau-hoi-nn/:id', upload.fields([{ name: 'am_thanh' }, { name: 'hin
     thu_tu,
   } = req.body;
 
+  const hasPhanLoai = Object.prototype.hasOwnProperty.call(req.body, 'phan_loai_phu');
+  const hasDeBai = Object.prototype.hasOwnProperty.call(req.body, 'de_bai');
+  const hasChuThich = Object.prototype.hasOwnProperty.call(req.body, 'chu_thich');
+  const hasPhuongAn = Object.prototype.hasOwnProperty.call(req.body, 'du_lieu_phuong_an');
+  const hasDapAn = Object.prototype.hasOwnProperty.call(req.body, 'dap_an_chuan');
   const hasAmThanh =
     Object.prototype.hasOwnProperty.call(req.body, 'am_thanh') ||
     !!(req.files && req.files['am_thanh']);
@@ -1364,7 +1434,7 @@ app.put('/api/cau-hoi-nn/:id', upload.fields([{ name: 'am_thanh' }, { name: 'hin
     try {
       optionsJson = JSON.parse(optionsJson);
     } catch {
-      optionsJson = null;
+      optionsJson = { mode: 'manual', text: du_lieu_phuong_an };
     }
   }
 
@@ -1372,11 +1442,11 @@ app.put('/api/cau-hoi-nn/:id', upload.fields([{ name: 'am_thanh' }, { name: 'hin
     UPDATE cau_hoi_nn SET
       bai_hoc_id = COALESCE(?, bai_hoc_id),
       dang_bai = COALESCE(?, dang_bai),
-      phan_loai_phu = COALESCE(?, phan_loai_phu),
-      de_bai = COALESCE(?, de_bai),
-      chu_thich = COALESCE(?, chu_thich),
-      du_lieu_phuong_an = COALESCE(?, du_lieu_phuong_an),
-      dap_an_chuan = COALESCE(?, dap_an_chuan),
+      phan_loai_phu = IF(? = 1, ?, phan_loai_phu),
+      de_bai = IF(? = 1, ?, de_bai),
+      chu_thich = IF(? = 1, ?, chu_thich),
+      du_lieu_phuong_an = IF(? = 1, ?, du_lieu_phuong_an),
+      dap_an_chuan = IF(? = 1, ?, dap_an_chuan),
       am_thanh = IF(? = 1, ?, am_thanh),
       hinh_anh = IF(? = 1, ?, hinh_anh),
       hien_thi = COALESCE(?, hien_thi),
@@ -1389,11 +1459,16 @@ app.put('/api/cau-hoi-nn/:id', upload.fields([{ name: 'am_thanh' }, { name: 'hin
     [
       bai_hoc_id ?? null,
       dang_bai ?? null,
-      phan_loai_phu ?? null,
-      de_bai ?? null,
-      chu_thich ?? null,
-      optionsJson ? JSON.stringify(optionsJson) : null,
-      dap_an_chuan ?? null,
+      hasPhanLoai ? 1 : 0,
+      phan_loai_phu || null,
+      hasDeBai ? 1 : 0,
+      de_bai ?? '',
+      hasChuThich ? 1 : 0,
+      chu_thich || null,
+      hasPhuongAn ? 1 : 0,
+      JSON.stringify(optionsJson || { mode: 'manual', text: '' }),
+      hasDapAn ? 1 : 0,
+      dap_an_chuan ?? '',
       hasAmThanh ? 1 : 0,
       am_thanh,
       hasHinhAnh ? 1 : 0,

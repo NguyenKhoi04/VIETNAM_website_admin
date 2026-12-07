@@ -423,7 +423,12 @@ export default function SqlTableManager({
       if (col.readOnly) return
       const raw = formState[col.key]
       if (raw === '' || raw === undefined || raw === null) {
-        payload[col.key] = col.type === 'json' && col.required ? {} : null
+        payload[col.key] =
+          col.key === 'du_lieu_phuong_an'
+            ? { mode: 'manual', text: '' }
+            : col.type === 'json' && col.required
+            ? {}
+            : null
       } else if (col.type === 'number' || col.type === 'boolean') {
         payload[col.key] = Number(raw)
       } else if (col.type === 'json') {

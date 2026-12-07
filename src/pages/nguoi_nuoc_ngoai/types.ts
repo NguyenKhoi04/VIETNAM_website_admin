@@ -25,7 +25,7 @@ export interface ExerciseState {
 // ── 1. Trắc nghiệm ───────────────────────────────────────────
 export interface McqQuestion {
   id: number;
-  group: 'Từ vựng' | 'Ngữ pháp' | 'Phát âm – Thanh điệu';
+  group: 'Từ vựng' | 'Ngữ pháp' | 'Phát âm – Thanh điệu' | string;
   question: string;
   options: Option[];
   answer: string;   // A | B | C | D | E
@@ -41,6 +41,7 @@ export type FillKind = 'drag-bank' | 'type-image' | 'letter-order';
 export interface FillQuestion {
   id: number;
   kind: FillKind;
+  subKind?: string;
   /** Câu có ký hiệu ___ tại vị trí cần điền */
   sentence: string;
   answer: string;

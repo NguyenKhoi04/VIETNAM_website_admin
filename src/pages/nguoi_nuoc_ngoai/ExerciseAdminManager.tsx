@@ -132,11 +132,11 @@ export default function ExerciseAdminManager({
             }
             newMcq.push({
               id: item.id,
-              group: (item.phan_loai_phu as any) || 'Từ vựng',
-              question: item.de_bai,
+              group: item.phan_loai_phu ?? '',
+              question: item.de_bai ?? '',
               options: opts,
-              answer: item.dap_an_chuan,
-              explain: item.chu_thich,
+              answer: item.dap_an_chuan ?? '',
+              explain: item.chu_thich ?? undefined,
               am_thanh: item.am_thanh || undefined,
               hinh_anh: item.hinh_anh || undefined,
               du_lieu_phuong_an: parsedOptions,
@@ -145,12 +145,13 @@ export default function ExerciseAdminManager({
             newFill.push({
               id: item.id,
               kind: 'drag-bank',
-              sentence: item.de_bai,
-              answer: item.dap_an_chuan,
+              subKind: item.phan_loai_phu ?? '',
+              sentence: item.de_bai ?? '',
+              answer: item.dap_an_chuan ?? '',
               bank: parsedOptions?.bank || [],
               image: item.hinh_anh || undefined,
               letters: parsedOptions?.letters || [],
-              hint: item.chu_thich,
+              hint: item.chu_thich ?? undefined,
               am_thanh: item.am_thanh || undefined,
               hinh_anh: item.hinh_anh || undefined,
               du_lieu_phuong_an: parsedOptions,
@@ -159,13 +160,13 @@ export default function ExerciseAdminManager({
             newGrammar.push({
               id: item.id,
               kind: 'arrange',
-              instruction: item.phan_loai_phu || 'Ngữ pháp',
-              prompt: item.de_bai,
-              answer: item.dap_an_chuan,
+              instruction: item.phan_loai_phu ?? '',
+              prompt: item.de_bai ?? '',
+              answer: item.dap_an_chuan ?? '',
               words: parsedOptions?.words || [],
               bank: parsedOptions?.bank || [],
               image: item.hinh_anh || undefined,
-              hint: item.chu_thich,
+              hint: item.chu_thich ?? undefined,
               am_thanh: item.am_thanh || undefined,
               hinh_anh: item.hinh_anh || undefined,
               du_lieu_phuong_an: parsedOptions,
@@ -174,13 +175,13 @@ export default function ExerciseAdminManager({
             newDialogue.push({
               id: item.id,
               kind: 'mcq',
-              title: item.phan_loai_phu || 'Hội thoại',
-              instruction: item.de_bai,
+              title: item.phan_loai_phu ?? '',
+              instruction: item.de_bai ?? '',
               lines: parsedOptions?.lines || [],
               options: parsedOptions?.options || [],
               blanks: parsedOptions?.blanks || [],
-              answer: item.dap_an_chuan,
-              explain: item.chu_thich,
+              answer: item.dap_an_chuan ?? '',
+              explain: item.chu_thich ?? undefined,
               am_thanh: item.am_thanh || undefined,
               hinh_anh: item.hinh_anh || undefined,
               du_lieu_phuong_an: parsedOptions,
@@ -189,14 +190,14 @@ export default function ExerciseAdminManager({
             newListening.push({
               id: item.id,
               kind: 'listen-mcq',
-              audioText: item.de_bai,
+              audioText: item.de_bai ?? '',
               audioSrc: item.am_thanh || undefined,
-              instruction: item.chu_thich || 'Nghe âm thanh và chọn đáp án',
+              instruction: item.phan_loai_phu ?? '',
               options: parsedOptions?.options || [],
               sentence: parsedOptions?.sentence,
               images: parsedOptions?.images,
-              answer: item.dap_an_chuan,
-              explanation: item.chu_thich,
+              answer: item.dap_an_chuan ?? '',
+              explanation: item.chu_thich ?? undefined,
               am_thanh: item.am_thanh || undefined,
               hinh_anh: item.hinh_anh || undefined,
               du_lieu_phuong_an: parsedOptions,
@@ -348,6 +349,7 @@ export default function ExerciseAdminManager({
 
   // Form edit state
   const [editForm, setEditForm] = useState({
+    subKind: '',
     prompt: '',
     answer: '',
     explain: '',
@@ -405,10 +407,21 @@ export default function ExerciseAdminManager({
   // Chuẩn hóa toàn bộ câu hỏi sang định dạng UnifiedQuestion để quản lý dễ dàng
   const allUnifiedList = useMemo<UnifiedQuestion[]>(() => {
     const list: UnifiedQuestion[] = []
+    const toOptionsText = (raw: any): string | undefined => {
+      if (raw === null || raw === undefined || raw === '') return undefined
+      const parsed = parsePhuongAnToState(raw)
+      if (parsed.mode === 'manual') return parsed.manualText || undefined
+      const joined = parsed.options
+        .filter(o => o.text.trim() !== '' || (o.image && o.image.trim() !== ''))
+        .map(o => `${o.key}. ${o.text}`)
+        .join('  |  ')
+      return joined || undefined
+    }
 
     // 1. MCQ
     mcqQuestions.forEach((q, idx) => {
       const uId = `mcq-${q.id}-${idx}`
+      const rawPhuongAn = q.du_lieu_phuong_an ?? q.options
       list.push({
         uniqueId: uId,
         originalId: q.id,
@@ -417,8 +430,8 @@ export default function ExerciseAdminManager({
         subKind: q.group,
         promptOrQuestion: q.question,
         correctAnswer: q.answer,
-        optionsOrData: q.options?.map(o => `${o.key}. ${o.text}`).join('  |  '),
-        rawPhuongAn: q.du_lieu_phuong_an ?? q.options,
+        optionsOrData: toOptionsText(rawPhuongAn),
+        rawPhuongAn,
         hintOrExplain: q.explain,
         amThanh: q.am_thanh,
         hinhAnh: q.hinh_anh,
@@ -431,18 +444,19 @@ export default function ExerciseAdminManager({
     fillQuestions.forEach((q, idx) => {
       const uId = `fill-${q.id}-${idx}`
       const subLabel = q.kind === 'drag-bank' ? 'Kéo thả từ' : q.kind === 'type-image' ? 'Xem ảnh điền từ' : 'Sắp xếp chữ cái'
+      const rawPhuongAn =
+        q.du_lieu_phuong_an ??
+        (q.bank?.length ? q.bank.join(', ') : q.letters?.length ? q.letters.join(', ') : '')
       list.push({
         uniqueId: uId,
         originalId: q.id,
         kindType: 'fill',
         categoryLabel: 'Điền từ',
-        subKind: subLabel,
+        subKind: q.subKind !== undefined ? q.subKind : subLabel,
         promptOrQuestion: q.sentence,
         correctAnswer: q.answer,
-        optionsOrData: q.bank ? `Từ gợi ý: ${q.bank.join(', ')}` : q.letters ? `Chữ cái: ${q.letters.join(', ')}` : undefined,
-        rawPhuongAn:
-          q.du_lieu_phuong_an ??
-          (q.bank?.length ? `Từ gợi ý: ${q.bank.join(', ')}` : q.letters?.length ? `Chữ cái: ${q.letters.join(', ')}` : ''),
+        optionsOrData: toOptionsText(rawPhuongAn),
+        rawPhuongAn,
         hintOrExplain: q.hint,
         amThanh: q.am_thanh,
         hinhAnh: q.hinh_anh || q.image,
@@ -455,18 +469,19 @@ export default function ExerciseAdminManager({
     grammarQuestions.forEach((q, idx) => {
       const uId = `grammar-${q.id}-${idx}`
       const subLabel = q.kind === 'drag-fill' ? 'Điền khuyết' : q.kind === 'rewrite' ? 'Viết lại câu' : 'Sắp xếp câu'
+      const rawPhuongAn =
+        q.du_lieu_phuong_an ??
+        (q.words?.length ? q.words.join(' / ') : q.bank?.length ? q.bank.join(', ') : '')
       list.push({
         uniqueId: uId,
         originalId: q.id,
         kindType: 'grammar',
         categoryLabel: 'Ngữ pháp',
-        subKind: subLabel,
-        promptOrQuestion: `${q.instruction}: ${q.prompt}`,
+        subKind: q.instruction !== undefined ? q.instruction : subLabel,
+        promptOrQuestion: q.prompt,
         correctAnswer: q.answer,
-        optionsOrData: q.words ? `Các từ: ${q.words.join(' / ')}` : q.bank ? `Ngân hàng: ${q.bank.join(', ')}` : undefined,
-        rawPhuongAn:
-          q.du_lieu_phuong_an ??
-          (q.words?.length ? `Các từ: ${q.words.join(' / ')}` : q.bank?.length ? `Ngân hàng: ${q.bank.join(', ')}` : ''),
+        optionsOrData: toOptionsText(rawPhuongAn),
+        rawPhuongAn,
         hintOrExplain: q.hint,
         amThanh: q.am_thanh,
         hinhAnh: q.hinh_anh || q.image,
@@ -478,17 +493,24 @@ export default function ExerciseAdminManager({
     // 4. Hội thoại
     dialogueQuestions.forEach((q, idx) => {
       const uId = `dialogue-${q.id}-${idx}`
-      const linesSummary = q.lines?.map(l => `${l.speaker}: ${l.text}`).join(' // ')
+      const linesSummary = q.lines?.map(l => `${l.speaker}: ${l.text}`).join('\n')
+      const defaultSub = q.kind === 'mcq' ? 'Chọn câu đáp' : q.kind === 'arrange' ? 'Sắp xếp hội thoại' : 'Điền lời thoại'
+      const rawPhuongAn = q.du_lieu_phuong_an ?? (q.options?.length ? q.options : linesSummary || '')
       list.push({
         uniqueId: uId,
         originalId: q.id,
         kindType: 'dialogue',
         categoryLabel: 'Hội thoại',
-        subKind: q.kind === 'mcq' ? 'Chọn câu đáp' : q.kind === 'arrange' ? 'Sắp xếp hội thoại' : 'Điền lời thoại',
-        promptOrQuestion: `[${q.title}] ${q.instruction || linesSummary}`,
-        correctAnswer: q.answer || (q.blanks ? q.blanks.map(b => b.answer).join(', ') : 'Theo thứ tự hội thoại chuẩn'),
-        optionsOrData: q.options ? q.options.map(o => `${o.key}. ${o.text}`).join('  |  ') : linesSummary,
-        rawPhuongAn: q.du_lieu_phuong_an ?? (q.options?.length ? q.options : linesSummary || ''),
+        subKind: q.title !== undefined ? q.title : defaultSub,
+        promptOrQuestion: q.instruction !== undefined ? q.instruction : linesSummary || '',
+        correctAnswer:
+          q.answer !== undefined
+            ? q.answer
+            : q.blanks
+            ? q.blanks.map(b => b.answer).join(', ')
+            : '',
+        optionsOrData: toOptionsText(rawPhuongAn),
+        rawPhuongAn,
         hintOrExplain: q.explain,
         amThanh: q.am_thanh,
         hinhAnh: q.hinh_anh,
@@ -501,18 +523,19 @@ export default function ExerciseAdminManager({
     listeningQuestions.forEach((q, idx) => {
       const uId = `listening-${q.id}-${idx}`
       const subLabel = q.kind === 'listen-mcq' ? 'Nghe chọn đáp án' : q.kind === 'listen-fill' ? 'Nghe điền từ' : 'Nghe chọn ảnh'
+      const rawPhuongAn =
+        q.du_lieu_phuong_an ??
+        (q.images?.length ? { images: q.images } : q.options?.length ? q.options : q.sentence || '')
       list.push({
         uniqueId: uId,
         originalId: q.id,
         kindType: 'listening',
         categoryLabel: 'Nghe & Điền',
-        subKind: subLabel,
-        promptOrQuestion: `🔊 "${q.audioText}" (${q.instruction})`,
-        correctAnswer: q.answer || q.correctImage || 'Theo câu mẫu audio',
-        optionsOrData: q.options ? q.options.map(o => `${o.key}. ${o.text}`).join('  |  ') : q.sentence,
-        rawPhuongAn:
-          q.du_lieu_phuong_an ??
-          (q.images?.length ? { images: q.images } : q.options?.length ? q.options : q.sentence || ''),
+        subKind: q.instruction !== undefined ? q.instruction : subLabel,
+        promptOrQuestion: q.audioText,
+        correctAnswer: q.answer !== undefined ? q.answer : q.correctImage || '',
+        optionsOrData: toOptionsText(rawPhuongAn),
+        rawPhuongAn,
         hintOrExplain: q.explanation,
         amThanh: q.am_thanh || q.audioSrc,
         hinhAnh: q.hinh_anh || q.images?.[0]?.src,
@@ -580,9 +603,10 @@ export default function ExerciseAdminManager({
   const handleOpenEdit = (item: UnifiedQuestion) => {
     setSelectedQuestion(item)
     setEditForm({
-      prompt: item.promptOrQuestion,
-      answer: item.correctAnswer,
-      explain: item.hintOrExplain || '',
+      subKind: item.subKind || '',
+      prompt: item.promptOrQuestion ?? '',
+      answer: item.correctAnswer ?? '',
+      explain: item.hintOrExplain ?? '',
       amThanh: item.amThanh || '',
       hinhAnh: item.hinhAnh || '',
     })
@@ -619,9 +643,10 @@ export default function ExerciseAdminManager({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           dang_bai: mappedDangBai,
+          phan_loai_phu: editForm.subKind.trim() || null,
           de_bai: editForm.prompt,
           dap_an_chuan: editForm.answer,
-          chu_thich: editForm.explain,
+          chu_thich: editForm.explain.trim() || null,
           du_lieu_phuong_an: serializedPhuongAn,
           am_thanh: editForm.amThanh.trim() || null,
           hinh_anh: editForm.hinhAnh.trim() || null,
@@ -633,6 +658,8 @@ export default function ExerciseAdminManager({
 
     const nextAudio = editForm.amThanh.trim() || undefined
     const nextImg = editForm.hinhAnh.trim() || undefined
+    const nextExplain = editForm.explain.trim() || undefined
+    const nextSubKind = editForm.subKind.trim()
 
     if (kindType === 'mcq') {
       setMcqQuestions(prev =>
@@ -640,10 +667,11 @@ export default function ExerciseAdminManager({
           q.id === originalId
             ? {
                 ...q,
+                group: nextSubKind,
                 question: editForm.prompt,
                 answer: editForm.answer,
-                explain: editForm.explain,
-                options: nextOpts.length > 0 ? nextOpts : q.options,
+                explain: nextExplain,
+                options: nextOpts,
                 am_thanh: nextAudio,
                 hinh_anh: nextImg,
                 du_lieu_phuong_an: serializedPhuongAn,
@@ -657,9 +685,12 @@ export default function ExerciseAdminManager({
           q.id === originalId
             ? {
                 ...q,
+                subKind: nextSubKind,
                 sentence: editForm.prompt,
                 answer: editForm.answer,
-                hint: editForm.explain,
+                hint: nextExplain,
+                bank: undefined,
+                letters: undefined,
                 am_thanh: nextAudio,
                 hinh_anh: nextImg,
                 image: nextImg,
@@ -674,9 +705,12 @@ export default function ExerciseAdminManager({
           q.id === originalId
             ? {
                 ...q,
+                instruction: nextSubKind,
                 prompt: editForm.prompt,
                 answer: editForm.answer,
-                hint: editForm.explain,
+                hint: nextExplain,
+                words: undefined,
+                bank: undefined,
                 am_thanh: nextAudio,
                 hinh_anh: nextImg,
                 image: nextImg,
@@ -691,10 +725,13 @@ export default function ExerciseAdminManager({
           q.id === originalId
             ? {
                 ...q,
+                title: nextSubKind,
                 instruction: editForm.prompt,
                 answer: editForm.answer,
-                explain: editForm.explain,
-                options: nextOpts.length > 0 ? nextOpts : q.options,
+                explain: nextExplain,
+                options: nextOpts,
+                lines: [],
+                blanks: undefined,
                 am_thanh: nextAudio,
                 hinh_anh: nextImg,
                 du_lieu_phuong_an: serializedPhuongAn,
@@ -708,10 +745,13 @@ export default function ExerciseAdminManager({
           q.id === originalId
             ? {
                 ...q,
-                instruction: editForm.prompt,
+                instruction: nextSubKind,
+                audioText: editForm.prompt,
                 answer: editForm.answer,
-                explanation: editForm.explain,
-                options: nextOpts.length > 0 ? nextOpts : q.options,
+                explanation: nextExplain,
+                options: nextOpts,
+                sentence: undefined,
+                images: undefined,
                 am_thanh: nextAudio,
                 audioSrc: nextAudio,
                 hinh_anh: nextImg,
@@ -761,7 +801,7 @@ export default function ExerciseAdminManager({
 
   // Lưu tạo câu hỏi mới
   const handleSaveCreate = async () => {
-    const newId = Date.now()
+    let newId = Date.now()
 
     const mappedDangBai =
       createForm.kindType === 'mcq'
@@ -784,38 +824,39 @@ export default function ExerciseAdminManager({
 
     // Gửi lên MySQL (bảng cau_hoi_nn)
     try {
-      await fetch(API_ENDPOINTS.CAU_HOI_NN, {
+      const res = await fetch(API_ENDPOINTS.CAU_HOI_NN, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           bai_hoc_id: dbLessonId,
           dang_bai: mappedDangBai,
-          phan_loai_phu: createForm.group,
-          de_bai: createForm.question || 'Câu hỏi bài tập mới',
-          chu_thich: createForm.explain,
+          phan_loai_phu: createForm.group.trim() || null,
+          de_bai: createForm.question,
+          chu_thich: createForm.explain.trim() || null,
           dap_an_chuan: createForm.answer,
           am_thanh: nextAudio || null,
           hinh_anh: nextImg || null,
           du_lieu_phuong_an: serializedPhuongAn,
         }),
       })
+      if (res.ok) {
+        const saved = await res.json()
+        if (saved?.id) newId = Number(saved.id)
+      }
     } catch (err) {
       console.warn('Lỗi lưu câu hỏi MySQL:', err)
     }
 
+    const nextExplain = createForm.explain.trim() || undefined
+
     if (createForm.kindType === 'mcq') {
       const newMcq: McqQuestion = {
         id: newId,
-        group: createForm.group as any,
-        question: createForm.question || 'Câu hỏi trắc nghiệm mới',
-        options: optionsFromMenu.length > 0 ? optionsFromMenu : [
-          { key: 'A', text: 'Đáp án A' },
-          { key: 'B', text: 'Đáp án B' },
-          { key: 'C', text: 'Đáp án C' },
-          { key: 'D', text: 'Đáp án D' },
-        ],
-        answer: createForm.answer || 'A',
-        explain: createForm.explain,
+        group: createForm.group.trim(),
+        question: createForm.question,
+        options: optionsFromMenu,
+        answer: createForm.answer,
+        explain: nextExplain,
         am_thanh: nextAudio,
         hinh_anh: nextImg,
         du_lieu_phuong_an: serializedPhuongAn,
@@ -824,11 +865,11 @@ export default function ExerciseAdminManager({
     } else if (createForm.kindType === 'fill') {
       const newFill: FillQuestion = {
         id: newId,
-        kind: 'drag-bank',
-        sentence: createForm.question || 'Tôi ___ tiếng Việt mỗi ngày.',
-        answer: createForm.answer || 'học',
-        bank: ['học', 'ăn', 'uống', 'đi'],
-        hint: createForm.explain,
+        kind: 'type-image',
+        subKind: createForm.group.trim(),
+        sentence: createForm.question,
+        answer: createForm.answer,
+        hint: nextExplain,
         am_thanh: nextAudio,
         hinh_anh: nextImg,
         image: nextImg,
@@ -838,12 +879,11 @@ export default function ExerciseAdminManager({
     } else if (createForm.kindType === 'grammar') {
       const newGrammar: GrammarQuestion = {
         id: newId,
-        kind: 'arrange',
-        instruction: 'Sắp xếp các từ thành câu hoàn chỉnh',
-        prompt: createForm.question || 'Tôi / học / tiếng Việt',
-        answer: createForm.answer || 'Tôi học tiếng Việt.',
-        words: createForm.question.split(' / ').map(w => w.trim()),
-        hint: createForm.explain,
+        kind: 'rewrite',
+        instruction: createForm.group.trim(),
+        prompt: createForm.question,
+        answer: createForm.answer,
+        hint: nextExplain,
         am_thanh: nextAudio,
         hinh_anh: nextImg,
         image: nextImg,
@@ -854,15 +894,12 @@ export default function ExerciseAdminManager({
       const newDialogue: DialogueQuestion = {
         id: newId,
         kind: 'mcq',
-        title: 'Hội thoại giao tiếp',
-        instruction: createForm.question || 'Chọn câu trả lời phù hợp cho đoạn hội thoại',
-        lines: [
-          { speaker: 'Nam', text: 'Xin chào, bạn tên là gì?' },
-          { speaker: 'Lan', text: '...' },
-        ],
+        title: createForm.group.trim(),
+        instruction: createForm.question,
+        lines: [],
         options: optionsFromMenu.length > 0 ? optionsFromMenu : undefined,
-        answer: createForm.answer || 'Tôi tên là Lan.',
-        explain: createForm.explain,
+        answer: createForm.answer,
+        explain: nextExplain,
         am_thanh: nextAudio,
         hinh_anh: nextImg,
         du_lieu_phuong_an: serializedPhuongAn,
@@ -872,12 +909,12 @@ export default function ExerciseAdminManager({
       const newListening: ListeningQuestion = {
         id: newId,
         kind: 'listen-mcq',
-        audioText: createForm.question || 'Xin chào các bạn',
+        audioText: createForm.question,
         audioSrc: nextAudio,
-        instruction: 'Nghe đoạn âm thanh và chọn đáp án chính xác',
+        instruction: createForm.group.trim(),
         options: optionsFromMenu.length > 0 ? optionsFromMenu : undefined,
-        answer: createForm.answer || 'Xin chào các bạn',
-        explanation: createForm.explain,
+        answer: createForm.answer,
+        explanation: nextExplain,
         am_thanh: nextAudio,
         hinh_anh: nextImg,
         du_lieu_phuong_an: serializedPhuongAn,
@@ -1422,14 +1459,24 @@ export default function ExerciseAdminManager({
               <button className="nnn-modal-close" onClick={() => setEditModalOpen(false)}>✕</button>
             </div>
             <div className="nnn-modal-body">
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
                 <div className="nnn-form-row">
                   <label>Dạng bài</label>
                   <input
                     className="nnn-input nnn-input-wide"
-                    value={`${selectedQuestion.categoryLabel} (${selectedQuestion.subKind || ''})`}
+                    value={selectedQuestion.categoryLabel}
                     disabled
                     style={{ background: '#f1f5f9' }}
+                  />
+                </div>
+
+                <div className="nnn-form-row">
+                  <label>Phân loại phụ (phan_loai_phu)</label>
+                  <input
+                    className="nnn-input nnn-input-wide"
+                    value={editForm.subKind}
+                    onChange={e => setEditForm(prev => ({ ...prev, subKind: e.target.value }))}
+                    placeholder="vd: Từ vựng, Điền từ, Nghe..."
                   />
                 </div>
 
@@ -1542,13 +1589,21 @@ export default function ExerciseAdminManager({
               <button className="nnn-modal-close" onClick={() => setCreateModalOpen(false)}>✕</button>
             </div>
             <div className="nnn-modal-body">
-              <div style={{ display: 'grid', gridTemplateColumns: createForm.kindType === 'mcq' ? '1fr 1fr 1fr' : '1fr 1fr', gap: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
                 <div className="nnn-form-row">
                   <label>Chọn dạng bài tập *</label>
                   <select
                     className="nnn-input nnn-input-wide"
                     value={createForm.kindType}
-                    onChange={e => setCreateForm(prev => ({ ...prev, kindType: e.target.value as any }))}
+                    onChange={e => {
+                      const nextKind = e.target.value as 'mcq' | 'fill' | 'grammar' | 'dialogue' | 'listening'
+                      setCreateForm(prev => ({ ...prev, kindType: nextKind }))
+                      if (nextKind === 'fill' || nextKind === 'grammar') {
+                        setCreatePhuongAn(prev => ({ ...prev, mode: 'manual' }))
+                      } else if (nextKind === 'mcq') {
+                        setCreatePhuongAn(prev => ({ ...prev, mode: 'abcd' }))
+                      }
+                    }}
                   >
                     <option value="mcq">Trắc nghiệm (MCQ A/B/C/D)</option>
                     <option value="fill">Điền từ vào chỗ trống</option>
@@ -1558,20 +1613,15 @@ export default function ExerciseAdminManager({
                   </select>
                 </div>
 
-                {createForm.kindType === 'mcq' && (
-                  <div className="nnn-form-row">
-                    <label>Nhóm câu hỏi</label>
-                    <select
-                      className="nnn-input nnn-input-wide"
-                      value={createForm.group}
-                      onChange={e => setCreateForm(prev => ({ ...prev, group: e.target.value }))}
-                    >
-                      <option value="Từ vựng">Từ vựng</option>
-                      <option value="Ngữ pháp">Ngữ pháp</option>
-                      <option value="Phát âm – Thanh điệu">Phát âm – Thanh điệu</option>
-                    </select>
-                  </div>
-                )}
+                <div className="nnn-form-row">
+                  <label>Phân loại phụ (phan_loai_phu)</label>
+                  <input
+                    className="nnn-input nnn-input-wide"
+                    value={createForm.group}
+                    onChange={e => setCreateForm(prev => ({ ...prev, group: e.target.value }))}
+                    placeholder="vd: Từ vựng, Điền từ..."
+                  />
+                </div>
 
                 <div className="nnn-form-row">
                   <label>Đáp án chuẩn (dap_an_chuan) *</label>
