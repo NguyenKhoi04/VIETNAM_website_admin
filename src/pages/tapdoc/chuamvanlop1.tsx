@@ -4,6 +4,7 @@
 import React, { useState, useEffect } from 'react'
 import './tuanhoc_lop1.css'
 import { UploadImg } from './UploadImg'
+import PaginationBar, { sortDescByKey } from '../../components/PaginationBar'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 interface ChuAmVanRow {
@@ -137,7 +138,7 @@ function ChuAmVanModal({ mode, data, onClose, onSave }: { mode: 'add' | 'edit'; 
               <label>Bài học <span className="bd-required">*</span></label>
               <select value={form.bai_hoc_id ?? ''} onChange={e => set('bai_hoc_id', Number(e.target.value))} style={{ width: '100%', padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }}>
                 <option value="">-- Chọn bài học --</option>
-                {baiHocList.map(bh => <option key={bh.id} value={bh.id}>[ID: {bh.id}] {bh.ten_bai_hoc}</option>)}
+                {baiHocList.map(bh => <option key={bh.id} value={bh.id}>Bài {bh.id}: {bh.ten_bai_hoc}</option>)}
               </select>
             </div>
             <div className="bd-form-group"><label>Nội dung </label><input type="text" value={form.noi_dung ?? ''} onChange={e => set('noi_dung', e.target.value)} placeholder="Ví dụ: ba" /></div>
@@ -193,7 +194,7 @@ export default function ChuAmVanLop1List() {
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null)
 
   const [page, setPage] = useState(1)
-  const pageSize = 10
+  const pageSize = 5
 
   const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
     setToast({ msg, type })
@@ -213,13 +214,17 @@ export default function ChuAmVanLop1List() {
   useEffect(() => { fetchList() }, [])
   useEffect(() => { setPage(1) }, [searchTerm])
 
-  const filteredList = list.filter(item =>
-    item.noi_dung?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    item.ten_bai_hoc?.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredList = sortDescByKey(
+    list.filter(item =>
+      item.noi_dung?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.ten_bai_hoc?.toLowerCase().includes(searchTerm.toLowerCase())
+    ),
+    'chu_am_id'
   )
 
-  const totalPages = Math.ceil(filteredList.length / pageSize) || 1
-  const start = (page - 1) * pageSize
+  const totalPages = Math.max(1, Math.ceil(filteredList.length / pageSize))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const start = (safePage - 1) * pageSize
   const currentData = filteredList.slice(start, start + pageSize)
 
   const handleSave = async (form: Partial<ChuAmVanRow>, file: File | null) => {
@@ -293,8 +298,9 @@ export default function ChuAmVanLop1List() {
 
       {error && <div className="bai-doc-error">⚠️ {error}</div>}
 
-      <div className="bai-doc-table-wrap" style={{ overflowX: 'auto' }}>
-        <table className="bai-doc-table" style={{ minWidth: 1400 }}>
+      <div className="bai-doc-table-wrap">
+        <div style={{ overflowX: 'auto' }}>
+          <table className="bai-doc-table" style={{ minWidth: 1400 }}>
           <thead>
             <tr>
               <th>Tuần học</th>
@@ -346,17 +352,18 @@ export default function ChuAmVanLop1List() {
             )}
           </tbody>
         </table>
-      </div>
-
-      {!loading && totalPages > 1 && (
-        <div className="pagination">
-          <div className="pagination-info">Trang {page} / {totalPages}</div>
-          <div className="pagination-controls">
-            <button className="page-btn" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>‹</button>
-            <button className="page-btn" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>›</button>
-          </div>
         </div>
-      )}
+
+        {!loading && filteredList.length > 0 && (
+          <PaginationBar
+            page={safePage}
+            totalItems={filteredList.length}
+            pageSize={pageSize}
+            unitLabel="mục chữ/âm/vần"
+            onPageChange={setPage}
+          />
+        )}
+      </div>
 
       {showModal && <ChuAmVanModal mode={modalMode} data={editData} onClose={() => setShowModal(false)} onSave={handleSave} />}
       {detailItem && <ChuAmVanDetailModal data={detailItem} onClose={() => setDetailItem(null)} />}

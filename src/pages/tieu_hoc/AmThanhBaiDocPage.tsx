@@ -18,7 +18,7 @@ export default function AmThanhBaiDocPage() {
       tableName="am_thanh_bai_doc"
       title="Âm thanh Bài đọc & Đoạn văn"
       icon="🔈"
-      description="Quản lý file âm thanh đọc mẫu toàn bài và từng đoạn văn (Bảng am_thanh_bai_doc)"
+      description="Quản lý file âm thanh đọc mẫu toàn bài và từng đoạn văn"
       primaryKey="id"
       filters={[
         { key: 'bai_doc_id', label: 'Bài đọc', fk: BAI_DOC_FK },
@@ -33,7 +33,7 @@ export default function AmThanhBaiDocPage() {
       ]}
       columns={[
         { key: 'bai_doc_id', label: 'Bài đọc', sqlType: 'int', type: 'fk', required: true, fk: BAI_DOC_FK },
-        { key: 'doan_id', label: 'Đoạn văn (NULL nếu toàn bài)', sqlType: 'int', type: 'fk', fk: DOAN_VAN_FK },
+        { key: 'doan_id', label: 'Đoạn văn (trống nếu toàn bài)', sqlType: 'int', type: 'fk', fk: DOAN_VAN_FK },
         {
           key: 'loai',
           label: 'Loại',

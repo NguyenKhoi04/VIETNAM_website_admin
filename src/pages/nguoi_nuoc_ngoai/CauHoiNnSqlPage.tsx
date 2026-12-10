@@ -12,9 +12,9 @@ export default function CauHoiNnSqlPage() {
       tableName="cau_hoi_nn"
       title="Ngân hàng Câu hỏi Người nước ngoài"
       icon="📝"
-      description="Kết nối trực tiếp bảng cau_hoi_nn trong MySQL đầy đủ các cột: Đề bài (de_bai), Phương án (du_lieu_phuong_an), Đáp án chuẩn (dap_an_chuan), Âm thanh (am_thanh), Hình ảnh (hinh_anh) và Chú thích (chu_thich)."
+      description="Quản lý câu hỏi: Đề bài, Phương án, Đáp án chuẩn, Âm thanh, Hình ảnh và Chú thích."
       primaryKey="id"
-      defaultPageSize={10}
+      defaultPageSize={5}
       filters={[
         { key: 'bai_hoc_id', label: 'Bài học / Chủ đề', fk: BAI_HOC_NN_FK },
         {

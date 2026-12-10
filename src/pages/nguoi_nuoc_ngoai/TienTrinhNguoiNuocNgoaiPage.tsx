@@ -24,7 +24,7 @@ export default function TienTrinhNguoiNuocNgoaiPage() {
       tableName="tien_trinh_nguoi_nuoc_ngoai"
       title="Tiến trình Học Người nước ngoài (Duolingo Roadmap)"
       icon="🚀"
-      description="Theo dõi trạng thái học tập, điểm số và số lần luyện tập của người nước ngoài trên lộ trình bài học (Bảng tien_trinh_nguoi_nuoc_ngoai)"
+      description="Theo dõi trạng thái học tập, điểm số và số lần luyện tập của người nước ngoài trên lộ trình bài học"
       primaryKey="id"
       filters={[
         { key: 'bai_hoc_id', label: 'Bài học / Chủ đề', fk: BAI_HOC_NN_FK },

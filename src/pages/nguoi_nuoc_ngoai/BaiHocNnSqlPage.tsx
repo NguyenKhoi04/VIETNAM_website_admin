@@ -6,16 +6,16 @@ export default function BaiHocNnSqlPage() {
       tableName="bai_hoc_nn"
       title="Bảng Bài học Người nước ngoài (Trực tiếp SQL)"
       icon="📚"
-      description="Quản lý toàn bộ cột gốc của bảng bai_hoc_nn trong MySQL (Ngữ âm, Phát âm, Chủ đề & Tọa độ bản đồ Duolingo)"
+      description="Quản lý toàn bộ bài học dành cho người nước ngoài (Ngữ âm, Phát âm, Chủ đề & Tọa độ bản đồ Duolingo)"
       primaryKey="id"
       filters={[
         {
           key: 'loai_phan',
           label: 'Loại phần',
           options: [
-            { value: 'ngu_am', label: 'Phần 1 – Ngữ âm (ngu_am)' },
-            { value: 'phat_am', label: 'Phần 2 – Phát âm (phat_am)' },
-            { value: 'chu_de', label: 'Phần 3 – Chủ đề (chu_de)' },
+            { value: 'ngu_am', label: 'Phần 1 – Ngữ âm' },
+            { value: 'phat_am', label: 'Phần 2 – Phát âm' },
+            { value: 'chu_de', label: 'Phần 3 – Chủ đề' },
           ],
         },
         {
@@ -48,9 +48,9 @@ export default function BaiHocNnSqlPage() {
           required: true,
           defaultValue: 'chu_de',
           enumOptions: [
-            { value: 'ngu_am', label: 'Ngữ âm (ngu_am)' },
-            { value: 'phat_am', label: 'Phát âm (phat_am)' },
-            { value: 'chu_de', label: 'Chủ đề (chu_de)' },
+            { value: 'ngu_am', label: 'Ngữ âm' },
+            { value: 'phat_am', label: 'Phát âm' },
+            { value: 'chu_de', label: 'Chủ đề' },
           ],
         },
         { key: 'ma_bai', label: 'Mã bài', sqlType: 'varchar(20)', type: 'text', required: true, placeholder: 'P001, C001...' },

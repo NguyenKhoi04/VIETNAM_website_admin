@@ -6,7 +6,7 @@ export default function TuVungVungMienPage() {
       tableName="tu_vung_vung_mien"
       title="Từ điển Từ vựng Vùng miền (Bắc – Trung – Nam)"
       icon="🗺️"
-      description="Quản lý đối chiếu phương ngữ 3 miền Bắc – Trung – Nam, từ đồng nghĩa và ngữ cảnh sử dụng (Bảng tu_vung_vung_mien)"
+      description="Quản lý đối chiếu phương ngữ 3 miền Bắc – Trung – Nam, từ đồng nghĩa và ngữ cảnh sử dụng"
       primaryKey="id"
       filters={[
         {

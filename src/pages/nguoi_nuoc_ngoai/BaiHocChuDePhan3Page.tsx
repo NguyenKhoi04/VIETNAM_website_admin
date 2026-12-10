@@ -19,7 +19,7 @@ export default function BaiHocChuDePhan3Page() {
       tableName="baihoc_chude_phan3"
       title="Nội dung Kỹ năng Phần 3 – Bài học theo Chủ đề"
       icon="🌏"
-      description="Quản lý chi tiết nội dung chính, cấu trúc câu, đối thoại và bài tập kiểm tra của từng chủ đề Phần 3 (Bảng baihoc_chude_phan3)"
+      description="Quản lý chi tiết nội dung chính, cấu trúc câu, đối thoại và bài tập kiểm tra của từng chủ đề Phần 3"
       primaryKey="id"
       fixedValues={{ loai_phan: 'chu_de' }}
       filters={[
@@ -40,9 +40,9 @@ export default function BaiHocChuDePhan3Page() {
         { key: 'loai_phan', label: 'Loại phần', sqlType: 'enum', type: 'text', readOnly: true, defaultValue: 'chu_de' },
         { key: 'tieu_de_vn', label: 'Tiêu đề Tiếng Việt', sqlType: 'varchar(255)', type: 'textarea', longText: true, rows: 10, minWidth: 300 },
         { key: 'tieu_de_en', label: 'Tiêu đề Tiếng Anh', sqlType: 'varchar(255)', type: 'textarea', longText: true, rows: 10, minWidth: 300 },
-        { key: 'noi_dung_chinh', label: 'Nội dung chính (JSON)', sqlType: 'json', type: 'json', longText: true, longBoxVariant: 'json', rows: 14, minWidth: 450 },
-        { key: 'noi_dung_phu', label: 'Nội dung phụ / Mẹo & Quy tắc (JSON)', sqlType: 'json', type: 'json', longText: true, longBoxVariant: 'json', rows: 14, minWidth: 450 },
-        { key: 'bai_kiem_tra', label: 'Bài kiểm tra nhanh / Quick Quiz (JSON)', sqlType: 'json', type: 'json', longText: true, longBoxVariant: 'answer', rows: 12, minWidth: 420 },
+        { key: 'noi_dung_chinh', label: 'Nội dung chính', sqlType: 'json', type: 'json', longText: true, longBoxVariant: 'json', rows: 14, minWidth: 450 },
+        { key: 'noi_dung_phu', label: 'Nội dung phụ / Mẹo & Quy tắc', sqlType: 'json', type: 'json', longText: true, longBoxVariant: 'json', rows: 14, minWidth: 450 },
+        { key: 'bai_kiem_tra', label: 'Bài kiểm tra nhanh / Quick Quiz', sqlType: 'json', type: 'json', longText: true, longBoxVariant: 'answer', rows: 12, minWidth: 420 },
         { key: 'am_thanh_mau', label: 'Âm thanh mẫu', sqlType: 'varchar(500)', type: 'audio' },
         { key: 'thu_tu', label: 'Thứ tự', sqlType: 'tinyint', type: 'number', defaultValue: 1 },
         { key: 'trang_thai', label: 'Trạng thái', sqlType: 'tinyint(1)', type: 'boolean', defaultValue: 1 },

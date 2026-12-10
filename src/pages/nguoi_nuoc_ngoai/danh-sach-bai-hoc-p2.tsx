@@ -5,6 +5,7 @@
 import React, { useState, useEffect } from 'react'
 import { API_ENDPOINTS } from '../../config/apiConfig'
 import './nguoi_nuoc_ngoai_admin.css'
+import PaginationBar, { sortDescByKey } from '../../components/PaginationBar'
 
 export interface BaiHocPhatAm {
   id: number
@@ -153,7 +154,7 @@ export default function DanhSachBaiHocP2({ onSelectLesson }: DanhSachBaiHocP2Pro
     setDbSyncStatus('syncing')
     try {
       const res = await fetch(`${API_ENDPOINTS.BAI_HOC_NN}?loai_phan=phat_am`)
-      if (!res.ok) throw new Error('Không thể tải từ máy chủ MySQL')
+      if (!res.ok) throw new Error('Không thể tải dữ liệu từ máy chủ')
       const data = await res.json()
       if (Array.isArray(data) && data.length > 0) {
         setLessons(data.map(mapRowToBaiHocP2))
@@ -194,20 +195,34 @@ export default function DanhSachBaiHocP2({ onSelectLesson }: DanhSachBaiHocP2Pro
         })
       }
       await fetchLessonsFromDB()
-      alert('Đồng bộ bài học phát âm lên MySQL thành công!')
+      alert('Đồng bộ bài học phát âm thành công!')
     } catch {
-      alert('Lỗi đồng bộ dữ liệu lên MySQL. Vui lòng kiểm tra backend server!')
+      alert('Lỗi đồng bộ dữ liệu. Vui lòng thử lại sau!')
     }
   }
 
-  const filtered = lessons.filter(l => {
-    const matchSearch =
-      l.ten_bai.toLowerCase().includes(search.toLowerCase()) ||
-      l.trong_tam.toLowerCase().includes(search.toLowerCase()) ||
-      l.ma_bai.toLowerCase().includes(search.toLowerCase())
-    const matchLevel = levelFilter === 'all' || l.cap_do === levelFilter
-    return matchSearch && matchLevel
-  })
+  const [page, setPage] = useState(1)
+  const pageSize = 5
+
+  useEffect(() => {
+    setPage(1)
+  }, [search, levelFilter])
+
+  const filtered = sortDescByKey(
+    lessons.filter(l => {
+      const matchSearch =
+        l.ten_bai.toLowerCase().includes(search.toLowerCase()) ||
+        l.trong_tam.toLowerCase().includes(search.toLowerCase()) ||
+        l.ma_bai.toLowerCase().includes(search.toLowerCase())
+      const matchLevel = levelFilter === 'all' || l.cap_do === levelFilter
+      return matchSearch && matchLevel
+    }),
+    'id'
+  )
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const pageData = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   // Thống kê
   const totalCount = lessons.length
@@ -365,11 +380,11 @@ export default function DanhSachBaiHocP2({ onSelectLesson }: DanhSachBaiHocP2Pro
             </h2>
             {dbSyncStatus === 'connected' ? (
               <span className="nnn-badge-sync" style={{ background: 'rgba(16,185,129,0.15)', color: '#059669', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
-                🟢 MySQL Đồng bộ
+                🟢 Đã kết nối
               </span>
             ) : dbSyncStatus === 'syncing' ? (
               <span className="nnn-badge-sync" style={{ background: 'rgba(59,130,246,0.15)', color: '#2563eb', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
-                🔄 Đang nạp MySQL...
+                🔄 Đang tải...
               </span>
             ) : (
               <span className="nnn-badge-sync" style={{ background: 'rgba(245,158,11,0.15)', color: '#d97706', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
@@ -378,15 +393,15 @@ export default function DanhSachBaiHocP2({ onSelectLesson }: DanhSachBaiHocP2Pro
             )}
           </div>
           <p className="nnn-admin-subtitle">
-            Quản trị chương trình luyện phát âm tiếng Việt dành cho người nước ngoài (Đồng bộ trực tiếp bảng <code>bai_hoc_nn</code> MySQL)
+            Quản trị chương trình luyện phát âm tiếng Việt dành cho người nước ngoài
           </p>
         </div>
         <div className="nnn-topbar-actions" style={{ display: 'flex', gap: 8 }}>
-          <button className="nnn-btn" onClick={fetchLessonsFromDB} title="Tải lại từ MySQL" disabled={loading}>
+          <button className="nnn-btn" onClick={fetchLessonsFromDB} title="Tải lại" disabled={loading}>
             🔄 Làm mới
           </button>
-          <button className="nnn-btn" onClick={handleSyncSeedToDB} title="Khởi tạo hoặc đồng bộ toàn bộ bài học lên MySQL">
-            ☁️ Đồng bộ MySQL
+          <button className="nnn-btn" onClick={handleSyncSeedToDB} title="Khởi tạo hoặc đồng bộ toàn bộ bài học">
+            ☁️ Đồng bộ
           </button>
           <button className="nnn-btn nnn-btn-primary" onClick={handleOpenCreate}>
             ＋ Thêm bài học mới
@@ -467,7 +482,7 @@ export default function DanhSachBaiHocP2({ onSelectLesson }: DanhSachBaiHocP2Pro
               </tr>
             </thead>
             <tbody>
-              {filtered.map(l => (
+              {pageData.map(l => (
                 <tr key={l.id} style={{ opacity: l.trang_thai === 'inactive' ? 0.6 : 1 }}>
                   <td>
                     <code style={{ fontWeight: 800, color: 'var(--accent)', fontSize: '12px' }}>
@@ -566,6 +581,13 @@ export default function DanhSachBaiHocP2({ onSelectLesson }: DanhSachBaiHocP2Pro
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={safePage}
+          totalItems={filtered.length}
+          pageSize={pageSize}
+          unitLabel="bài học"
+          onPageChange={setPage}
+        />
       </div>
 
       {/* ── MODAL: CHI TIẾT BÀI HỌC ── */}

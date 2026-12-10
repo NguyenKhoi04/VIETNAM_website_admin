@@ -12,7 +12,7 @@ export default function ChuDePage() {
       tableName="chu_de"
       title="Chủ đề Bài học Tiểu học"
       icon="🏷️"
-      description="Quản lý danh sách chủ đề tập đọc theo từng khối lớp 1, 2, 3 (Bảng chu_de)"
+      description="Quản lý danh sách chủ đề tập đọc theo từng khối lớp 1, 2, 3"
       primaryKey="id"
       filters={[
         { key: 'lop_id', label: 'Khối lớp', fk: LOP_FK },

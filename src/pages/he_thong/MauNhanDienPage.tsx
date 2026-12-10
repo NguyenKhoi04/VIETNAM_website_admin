@@ -18,7 +18,7 @@ export default function MauNhanDienPage() {
       tableName="mau_nhan_dien"
       title="Thư viện Mẫu nhận diện AI"
       icon="🧠"
-      description="Quản lý mẫu đối tượng (chữ cái, con vật, đồ vật, thực vật...) dùng cho AI nhận diện hình ảnh (Bảng mau_nhan_dien)"
+      description="Quản lý mẫu đối tượng (chữ cái, con vật, đồ vật, thực vật...) dùng cho AI nhận diện hình ảnh"
       primaryKey="id"
       filters={[
         {

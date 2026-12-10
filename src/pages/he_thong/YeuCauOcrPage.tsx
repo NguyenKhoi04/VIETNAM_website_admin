@@ -12,7 +12,7 @@ export default function YeuCauOcrPage() {
       tableName="yeu_cau_ocr"
       title="Quản lý Yêu cầu OCR Nhận diện chữ"
       icon="🔍"
-      description="Theo dõi các yêu cầu trích xuất văn bản chữ viết từ hình ảnh OCR và phát âm TTS (Bảng yeu_cau_ocr)"
+      description="Theo dõi các yêu cầu trích xuất văn bản chữ viết từ hình ảnh OCR và phát âm TTS"
       primaryKey="id"
       filters={[
         {

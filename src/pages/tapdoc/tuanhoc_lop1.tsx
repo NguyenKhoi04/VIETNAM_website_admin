@@ -4,6 +4,7 @@
 import React, { useState, useEffect } from 'react'
 import './tuanhoc_lop1.css'
 import { UploadImg } from './UploadImg'
+import PaginationBar, { sortDescByKey } from '../../components/PaginationBar'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 interface TuanHoc {
@@ -100,7 +101,7 @@ function TuanHocDetailModal({ data, onClose }: { data: TuanHoc; onClose: () => v
         <div className="bai-doc-modal-body">
           <div className="bd-form-grid">
             <div className="bd-form-group">
-              <label>Số tuần</label>
+              <label>Số tuần (Khoá chính)</label>
               <input type="number" value={data.so_tuan ?? ''} disabled />
             </div>
             <div className="bd-form-group">
@@ -110,6 +111,10 @@ function TuanHocDetailModal({ data, onClose }: { data: TuanHoc; onClose: () => v
             <div className="bd-form-group">
               <label>Thứ tự</label>
               <input type="number" value={data.thu_tu ?? ''} disabled />
+            </div>
+            <div className="bd-form-group">
+              <label>ID</label>
+              <input type="number" value={data.id ?? ''} disabled />
             </div>
             <div className="bd-form-group" style={{ gridColumn: 'span 2' }}>
               <label>Hình ảnh tuần</label>
@@ -177,13 +182,13 @@ function TuanHocModal({ mode, data, onClose, onSave }: ModalProps) {
         <div className="bai-doc-modal-body">
           <div className="bd-form-grid">
             <div className="bd-form-group">
-              <label>Số tuần <span className="bd-required">*</span></label>
+              <label>Số tuần (Khoá chính) <span className="bd-required">*</span></label>
               <input
                 type="number"
                 value={form.so_tuan ?? ''}
                 min={1}
-                onChange={e => set('so_tuan', Number(e.target.value))}
-                placeholder="Ví dụ: 1"
+                onChange={e => set('so_tuan', e.target.value === '' ? '' : Number(e.target.value))}
+                placeholder="Ví dụ: 1, 3, 5..."
               />
             </div>
 
@@ -246,10 +251,12 @@ function TuanHocModal({ mode, data, onClose, onSave }: ModalProps) {
 
 // ── Confirm Delete ─────────────────────────────────────────────────────────
 function ConfirmDelete({
+  so_tuan,
   ten_tuan,
   onConfirm,
   onCancel,
 }: {
+  so_tuan: number
   ten_tuan: string
   onConfirm: () => void
   onCancel: () => void
@@ -260,8 +267,8 @@ function ConfirmDelete({
         <div className="bd-confirm-icon">🗑️</div>
         <div className="bd-confirm-title">Xoá tuần học</div>
         <div className="bd-confirm-msg">
-          Bạn có chắc muốn xoá tuần học <strong>"{ten_tuan}"</strong>?<br />
-          Hành động này không thể hoàn tác.
+          Bạn có chắc muốn xoá <strong>"{ten_tuan}" </strong>?<br />
+          Lưu ý: Không thể xoá nếu tuần này đang có bài học liên kết.
         </div>
         <div className="bd-confirm-actions">
           <button className="bd-btn-cancel" onClick={onCancel}>Huỷ</button>
@@ -284,6 +291,7 @@ export default function TuanHocList() {
   const [modalMode, setModalMode] = useState<'add' | 'edit'>('add')
   const [detailItem, setDetailItem] = useState<TuanHoc | null>(null)
   const [editData, setEditData] = useState<Partial<TuanHoc>>({})
+  const [editingSoTuan, setEditingSoTuan] = useState<number | null>(null)
   const [deleteItem, setDeleteItem] = useState<TuanHoc | null>(null)
 
   // Toast
@@ -291,7 +299,7 @@ export default function TuanHocList() {
 
   // Phân trang
   const [page, setPage] = useState(1)
-  const pageSize = 10
+  const pageSize = 5
 
   const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
     setToast({ msg, type })
@@ -317,88 +325,45 @@ export default function TuanHocList() {
     setPage(1)
   }, [searchTerm])
 
-  // ── Filter client-side theo tên tuần ──
-  const filteredList = list.filter(item =>
-    item.ten_tuan?.toLowerCase().includes(searchTerm.toLowerCase())
+  // ── Filter client-side theo tên tuần hoặc số tuần & sắp xếp từ lớn đến nhỏ ──
+  const filteredList = sortDescByKey(
+    list.filter(item => {
+      const q = searchTerm.trim().toLowerCase()
+      if (!q) return true
+      return (
+        item.ten_tuan?.toLowerCase().includes(q) ||
+        String(item.so_tuan ?? '').includes(q)
+      )
+    }),
+    'so_tuan'
   )
 
   // ── Phân trang ──
-  const totalPages = Math.ceil(filteredList.length / pageSize) || 1
-  const start = (page - 1) * pageSize
+  const totalPages = Math.max(1, Math.ceil(filteredList.length / pageSize))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const start = (safePage - 1) * pageSize
   const currentData = filteredList.slice(start, start + pageSize)
-
-  const renderPageButtons = () => {
-    const buttons = []
-    const maxVisible = 5
-
-    let startPage = Math.max(1, page - Math.floor(maxVisible / 2))
-    let endPage = Math.min(totalPages, startPage + maxVisible - 1)
-
-    if (endPage - startPage + 1 < maxVisible) {
-      startPage = Math.max(1, endPage - maxVisible + 1)
-    }
-
-    if (startPage > 1) {
-      buttons.push(
-        <button
-          key={1}
-          className={`page-btn ${page === 1 ? 'active' : ''}`}
-          onClick={() => setPage(1)}
-        >
-          1
-        </button>
-      )
-      if (startPage > 2) {
-        buttons.push(<span key="start-ellipsis" className="page-ellipsis">…</span>)
-      }
-    }
-
-    for (let i = startPage; i <= endPage; i++) {
-      buttons.push(
-        <button
-          key={i}
-          className={`page-btn ${page === i ? 'active' : ''}`}
-          onClick={() => setPage(i)}
-        >
-          {i}
-        </button>
-      )
-    }
-
-    if (endPage < totalPages) {
-      if (endPage < totalPages - 1) {
-        buttons.push(<span key="end-ellipsis" className="page-ellipsis">…</span>)
-      }
-      buttons.push(
-        <button
-          key={totalPages}
-          className={`page-btn ${page === totalPages ? 'active' : ''}`}
-          onClick={() => setPage(totalPages)}
-        >
-          {totalPages}
-        </button>
-      )
-    }
-
-    return buttons
-  }
 
   // ── Handlers ──
   const handleAdd = () => {
+    const nextSoTuan = list.length > 0 ? Math.max(...list.map(x => Number(x.so_tuan) || 0)) + 1 : 1
+    const nextThuTu = list.length > 0 ? Math.max(...list.map(x => Number(x.thu_tu) || 0)) + 1 : 1
     setModalMode('add')
-    setEditData({ thu_tu: 1, so_tuan: 1 })
+    setEditingSoTuan(null)
+    setEditData({ thu_tu: nextThuTu, so_tuan: nextSoTuan })
     setShowModal(true)
   }
 
   const handleEdit = (item: TuanHoc) => {
     setModalMode('edit')
+    setEditingSoTuan(item.so_tuan)
     setEditData({ ...item })
     setShowModal(true)
   }
 
   const handleSave = async (form: Partial<TuanHoc>, file: File | null) => {
-    if (!form.so_tuan) {
-      showToast('Vui lòng nhập số tuần!', 'error')
+    if (!form.so_tuan || Number(form.so_tuan) < 1) {
+      showToast('Vui lòng nhập số tuần hợp lệ!', 'error')
       return
     }
     if (!form.ten_tuan?.trim()) {
@@ -408,9 +373,10 @@ export default function TuanHocList() {
 
     try {
       const isAdd = modalMode === 'add'
+      const targetPk = editingSoTuan ?? form.so_tuan
       const url = isAdd
         ? `${API_BASE}/api/tuan-hoc-lop-1`
-        : `${API_BASE}/api/tuan-hoc-lop-1/${form.id}`
+        : `${API_BASE}/api/tuan-hoc-lop-1/${targetPk}`
 
       let response: Response
 
@@ -420,6 +386,7 @@ export default function TuanHocList() {
         formData.append('so_tuan', String(form.so_tuan))
         formData.append('ten_tuan', form.ten_tuan.trim())
         formData.append('thu_tu', String(form.thu_tu ?? 1))
+        if (form.id !== undefined) formData.append('id', String(form.id))
         formData.append('hinh_anh', file)
 
         response = await fetch(url, {
@@ -431,7 +398,12 @@ export default function TuanHocList() {
         response = await fetch(url, {
           method: isAdd ? 'POST' : 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(form),
+          body: JSON.stringify({
+            ...form,
+            so_tuan: Number(form.so_tuan),
+            ten_tuan: form.ten_tuan.trim(),
+            thu_tu: Number(form.thu_tu ?? 1),
+          }),
         })
       }
 
@@ -449,7 +421,7 @@ export default function TuanHocList() {
   const handleDeleteConfirm = async () => {
     if (!deleteItem) return
     try {
-      const r = await fetch(`${API_BASE}/api/tuan-hoc-lop-1/${deleteItem.id}`, {
+      const r = await fetch(`${API_BASE}/api/tuan-hoc-lop-1/${deleteItem.so_tuan}`, {
         method: 'DELETE',
       })
       const d = await r.json()
@@ -519,11 +491,11 @@ export default function TuanHocList() {
         <table className="bai-doc-table">
           <thead>
             <tr>
-              <th>ID</th>
+              <th>Số tuần (PK)</th>
               <th>Tên tuần</th>
-              <th>Số tuần</th>
               <th>Hình ảnh</th>
               <th>Thứ tự</th>
+              <th>ID</th>
               <th className="bd-actions-col">Thao tác</th>
             </tr>
           </thead>
@@ -561,12 +533,11 @@ export default function TuanHocList() {
               </tr>
             ) : (
               currentData.map(item => (
-                <tr key={item.id} className="bd-tr-hover">
-                  <td className="bd-td-id">{item.id}</td>
-                  <td className="bd-td-name">{item.ten_tuan}</td>
+                <tr key={item.so_tuan} className="bd-tr-hover">
                   <td>
-                    <span className="bd-badge bd-badge-lop">Tuần {item.so_tuan}</span>
+                    <span className="bd-badge bd-badge-lop">🔑 Tuần {item.so_tuan}</span>
                   </td>
+                  <td className="bd-td-name">{item.ten_tuan}</td>
                   <td>
                     {item.hinh_anh ? (
                       <img
@@ -588,9 +559,10 @@ export default function TuanHocList() {
                     )}
                   </td>
                   <td style={{ textAlign: 'center' }}>{item.thu_tu ?? '—'}</td>
+                  <td className="bd-td-id">{item.id}</td>
                   <td className="bd-td-actions">
                     <button
-                      id={`btn-detail-${item.id}`}
+                      id={`btn-detail-${item.so_tuan}`}
                       className="bd-icon-btn bd-icon-btn-detail"
                       title="Xem chi tiết tuần học"
                       onClick={() => setDetailItem(item)}
@@ -598,7 +570,7 @@ export default function TuanHocList() {
                       <IconDetail />
                     </button>
                     <button
-                      id={`btn-edit-${item.id}`}
+                      id={`btn-edit-${item.so_tuan}`}
                       className="bd-icon-btn bd-icon-btn-edit"
                       title="Sửa tuần học"
                       onClick={() => handleEdit(item)}
@@ -606,7 +578,7 @@ export default function TuanHocList() {
                       <IconEdit />
                     </button>
                     <button
-                      id={`btn-delete-${item.id}`}
+                      id={`btn-delete-${item.so_tuan}`}
                       className="bd-icon-btn bd-icon-btn-delete"
                       title="Xóa tuần học"
                       onClick={() => setDeleteItem(item)}
@@ -621,31 +593,14 @@ export default function TuanHocList() {
         </table>
 
         {/* Phân trang */}
-        {!loading && filteredList.length > 0 && totalPages > 1 && (
-          <div className="pagination">
-            <div className="pagination-info">
-              Hiển thị {start + 1}–{Math.min(start + pageSize, filteredList.length)} / {filteredList.length} tuần học
-            </div>
-            <div className="pagination-controls">
-              <button
-                className="page-btn"
-                onClick={() => setPage(p => Math.max(1, p - 1))}
-                disabled={page === 1}
-                title="Trang trước"
-              >
-                ‹
-              </button>
-              {renderPageButtons()}
-              <button
-                className="page-btn"
-                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                disabled={page === totalPages}
-                title="Trang sau"
-              >
-                ›
-              </button>
-            </div>
-          </div>
+        {!loading && filteredList.length > 0 && (
+          <PaginationBar
+            page={safePage}
+            totalItems={filteredList.length}
+            pageSize={pageSize}
+            unitLabel="tuần học"
+            onPageChange={setPage}
+          />
         )}
       </div>
 
@@ -670,6 +625,7 @@ export default function TuanHocList() {
       {/* Confirm Delete */}
       {deleteItem && (
         <ConfirmDelete
+          so_tuan={deleteItem.so_tuan}
           ten_tuan={deleteItem.ten_tuan}
           onConfirm={handleDeleteConfirm}
           onCancel={() => setDeleteItem(null)}

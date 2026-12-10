@@ -12,7 +12,7 @@ export default function KhaoSatNguoiNuocNgoaiPage() {
       tableName="khao_sat_nguoi_nuoc_ngoai"
       title="Khảo sát Học viên Người nước ngoài"
       icon="📋"
-      description="Dữ liệu khảo sát đầu vào về độ tuổi, ngôn ngữ mẹ đẻ, trình độ tiếng Việt, lý do & mục tiêu học tập (Bảng khao_sat_nguoi_nuoc_ngoai)"
+      description="Dữ liệu khảo sát đầu vào về độ tuổi, ngôn ngữ mẹ đẻ, trình độ tiếng Việt, lý do & mục tiêu học tập"
       primaryKey="id"
       filters={[
         {

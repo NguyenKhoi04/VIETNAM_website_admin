@@ -5,6 +5,7 @@
 import { useState, useEffect } from 'react'
 import BASE_URL from '../../config/apiConfig'
 import './vaitro.css'
+import PaginationBar, { sortDescByKey } from '../../components/PaginationBar'
 
 // ── Types ──────────────────────────────────────────────────────────────
 interface VaiTro {
@@ -250,7 +251,7 @@ export default function VaiTro() {
 
   // Phân trang
   const [page, setPage] = useState(1)
-  const pageSize = 10
+  const pageSize = 5
 
   const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
     setToast({ msg, type })
@@ -272,15 +273,19 @@ export default function VaiTro() {
     fetchList()
   }, [])
 
-  // ── Filter ──
-  const filteredList = list.filter(item =>
-    item.ten_vn?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    item.ten_en?.toLowerCase().includes(searchTerm.toLowerCase())
+  // ── Filter & sắp xếp từ lớn đến nhỏ ──
+  const filteredList = sortDescByKey(
+    list.filter(item =>
+      item.ten_vn?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      item.ten_en?.toLowerCase().includes(searchTerm.toLowerCase())
+    ),
+    'id'
   )
 
   // ── Phân trang (dựa trên filteredList) ──
-  const totalPages = Math.ceil(filteredList.length / pageSize) || 1
-  const start = (page - 1) * pageSize
+  const totalPages = Math.max(1, Math.ceil(filteredList.length / pageSize))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const start = (safePage - 1) * pageSize
   const currentData = filteredList.slice(start, start + pageSize)
 
   // Reset về trang 1 khi search thay đổi
@@ -293,66 +298,6 @@ export default function VaiTro() {
       ...prev,
       [id]: !prev[id],
     }))
-  }
-
-  const renderPageButtons = () => {
-    const buttons = []
-    const maxVisible = 5
-
-    let startPage = Math.max(1, page - Math.floor(maxVisible / 2))
-    let endPage = Math.min(totalPages, startPage + maxVisible - 1)
-
-    if (endPage - startPage + 1 < maxVisible) {
-      startPage = Math.max(1, endPage - maxVisible + 1)
-    }
-
-    if (startPage > 1) {
-      buttons.push(
-        <button
-          key={1}
-          className={`page-btn ${page === 1 ? 'active' : ''}`}
-          onClick={() => setPage(1)}
-        >
-          1
-        </button>
-      )
-      if (startPage > 2) {
-        buttons.push(
-          <span key="start-ellipsis" className="page-ellipsis">…</span>
-        )
-      }
-    }
-
-    for (let i = startPage; i <= endPage; i++) {
-      buttons.push(
-        <button
-          key={i}
-          className={`page-btn ${page === i ? 'active' : ''}`}
-          onClick={() => setPage(i)}
-        >
-          {i}
-        </button>
-      )
-    }
-
-    if (endPage < totalPages) {
-      if (endPage < totalPages - 1) {
-        buttons.push(
-          <span key="end-ellipsis" className="page-ellipsis">…</span>
-        )
-      }
-      buttons.push(
-        <button
-          key={totalPages}
-          className={`page-btn ${page === totalPages ? 'active' : ''}`}
-          onClick={() => setPage(totalPages)}
-        >
-          {totalPages}
-        </button>
-      )
-    }
-
-    return buttons
   }
 
   // ── Handlers ──
@@ -575,32 +520,14 @@ export default function VaiTro() {
         </table>
 
         {/* Phân trang */}
-        {!loading && filteredList.length > 0 && totalPages > 1 && (
-          <div className="pagination">
-            <div className="pagination-info">
-              Hiển thị {start + 1}–{Math.min(start + pageSize, filteredList.length)} /{' '}
-              {filteredList.length} vai trò
-            </div>
-            <div className="pagination-controls">
-              <button
-                className="page-btn"
-                onClick={() => setPage(p => Math.max(1, p - 1))}
-                disabled={page === 1}
-                title="Trang trước"
-              >
-                ‹
-              </button>
-              {renderPageButtons()}
-              <button
-                className="page-btn"
-                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                disabled={page === totalPages}
-                title="Trang sau"
-              >
-                ›
-              </button>
-            </div>
-          </div>
+        {!loading && filteredList.length > 0 && (
+          <PaginationBar
+            page={safePage}
+            totalItems={filteredList.length}
+            pageSize={pageSize}
+            unitLabel="vai trò"
+            onPageChange={setPage}
+          />
         )}
       </div>
 

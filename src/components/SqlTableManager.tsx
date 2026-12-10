@@ -6,6 +6,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import BASE_URL, { API_ENDPOINTS } from '../config/apiConfig'
 import { SqlPhuongAnField, renderPhuongAnPreview } from './PhuongAnMenuInput'
+import PaginationBar, { sortDescByKey } from './PaginationBar'
 import './SqlTableManager.css'
 
 export type SqlFieldType =
@@ -128,7 +129,7 @@ async function parseJsonSafe(res: Response): Promise<any> {
   } catch {
     if (res.status === 404 && text.includes('Cannot ')) {
       throw new Error(
-        'Backend cổng 5000 đang chạy code cũ chưa nạp route SQL mới. Vui lòng tắt terminal backend cũ và chạy lại: node backend/server.js'
+        'Máy chủ chưa sẵn sàng. Vui lòng khởi động lại backend và thử lại.'
       )
     }
     throw new Error(`Phản hồi không phải JSON hợp lệ (HTTP ${res.status})`)
@@ -143,7 +144,7 @@ export default function SqlTableManager({
   primaryKey = 'id',
   columns,
   filters,
-  defaultPageSize = 10,
+  defaultPageSize = 5,
   fixedValues,
 }: SqlTableManagerProps) {
   const filterList = filters ?? EMPTY_FILTERS
@@ -234,7 +235,7 @@ export default function SqlTableManager({
     } catch (err: any) {
       setError(
         err?.message ||
-          `Không thể kết nối trực tiếp MySQL bảng "${tableName}". Hãy đảm bảo backend (node backend/server.js) đang chạy ở cổng 5000.`
+          'Không thể kết nối đến máy chủ. Vui lòng thử lại sau.'
       )
       setRows([])
     } finally {
@@ -273,10 +274,10 @@ export default function SqlTableManager({
     [fkDataMap]
   )
 
-  // Lọc dữ liệu
+  // Lọc dữ liệu & sắp xếp từ lớn đến nhỏ theo khóa chính
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return rows.filter(row => {
+    const matched = rows.filter(row => {
       for (const [fKey, fVal] of Object.entries(filterValues)) {
         if (fVal !== '' && fVal !== 'all' && String(row[fKey] ?? '') !== String(fVal)) {
           return false
@@ -299,10 +300,12 @@ export default function SqlTableManager({
         return false
       })
     })
+    return sortDescByKey(matched, primaryKey)
   }, [rows, search, filterValues, primaryKey, columns, getFkLabel])
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize))
-  const startIndex = (page - 1) * pageSize
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const startIndex = (safePage - 1) * pageSize
   const pageRows = filteredRows.slice(startIndex, startIndex + pageSize)
 
   // Mở modal thêm mới
@@ -451,13 +454,13 @@ export default function SqlTableManager({
         body: JSON.stringify(payload),
       })
       const data = await parseJsonSafe(res)
-      if (!res.ok) throw new Error(data?.error || 'Lỗi lưu dữ liệu SQL')
+      if (!res.ok) throw new Error(data?.error || 'Lỗi lưu dữ liệu')
 
-      showToast(isAdd ? 'Đã thêm bản ghi vào MySQL!' : 'Đã cập nhật bản ghi MySQL!')
+      showToast(isAdd ? 'Đã thêm bản ghi!' : 'Đã cập nhật bản ghi!')
       setModalMode(null)
       await fetchTableRows()
     } catch (err: any) {
-      showToast(err?.message || 'Lỗi thao tác SQL', 'error')
+      showToast(err?.message || 'Lỗi thao tác', 'error')
     } finally {
       setSaving(false)
     }
@@ -473,11 +476,11 @@ export default function SqlTableManager({
       })
       const data = await parseJsonSafe(res)
       if (!res.ok) throw new Error(data?.error || 'Không thể xóa bản ghi')
-      showToast(`Đã xóa bản ghi #${pkVal} khỏi bảng ${tableName}!`)
+      showToast(`Đã xóa bản ghi #${pkVal}!`)
       setDeleteTarget(null)
       await fetchTableRows()
     } catch (err: any) {
-      showToast(err?.message || 'Lỗi xóa bản ghi SQL', 'error')
+      showToast(err?.message || 'Lỗi xóa bản ghi', 'error')
     }
   }
 
@@ -637,7 +640,6 @@ export default function SqlTableManager({
         <div className="sql-form-label-row">
           <label className="sql-form-label">
             {col.label}
-            <span className="sql-form-col-code">{col.key}</span>
             {col.required && !isReadOnly && (
               <span style={{ color: '#ef4444', marginLeft: 4 }}>*</span>
             )}
@@ -713,7 +715,7 @@ export default function SqlTableManager({
                 const optionVal = r[col.fk!.valueKey]
                 return (
                   <option key={String(optionVal)} value={optionVal}>
-                    [#{optionVal}] {col.fk!.labelBuilder(r)}
+                    [{optionVal}] {col.fk!.labelBuilder(r)}
                   </option>
                 )
               })}
@@ -764,7 +766,7 @@ export default function SqlTableManager({
             className="sql-input"
             value={val}
             disabled={isReadOnly}
-            placeholder={col.placeholder || (col.readOnly ? 'Tự động tạo bởi MySQL' : '')}
+            placeholder={col.placeholder || (col.readOnly ? 'Tự động tạo' : '')}
             onChange={e => setFormState(prev => ({ ...prev, [col.key]: e.target.value }))}
           />
         )}
@@ -781,13 +783,12 @@ export default function SqlTableManager({
             <h1 className="sql-mgr-title">
               {icon} {title}
             </h1>
-            <span className="sql-mgr-table-tag">SQL: {tableName}</span>
             {loading ? (
-              <span className="sql-mgr-status-pill loading">🔄 Đang truy vấn MySQL...</span>
+              <span className="sql-mgr-status-pill loading">🔄 Đang tải...</span>
             ) : error ? (
-              <span className="sql-mgr-status-pill error">⚠️ Mất kết nối SQL</span>
+              <span className="sql-mgr-status-pill error">⚠️ Mất kết nối</span>
             ) : (
-              <span className="sql-mgr-status-pill connected">🟢 Kết nối trực tiếp MySQL</span>
+              <span className="sql-mgr-status-pill connected">🟢 Đã kết nối</span>
             )}
           </div>
           <p className="sql-mgr-desc">{description}</p>
@@ -795,7 +796,7 @@ export default function SqlTableManager({
 
         <div className="sql-mgr-header-actions">
           <button className="sql-btn" onClick={fetchTableRows} disabled={loading}>
-            🔄 Làm mới SQL
+            🔄 Làm mới
           </button>
           <button className="sql-btn sql-btn-primary" onClick={handleOpenAdd}>
             ➕ Thêm bản ghi mới
@@ -808,7 +809,7 @@ export default function SqlTableManager({
         <input
           type="text"
           className="sql-mgr-search"
-          placeholder={`🔍 Tìm kiếm trực tiếp trên bảng ${tableName}...`}
+          placeholder="🔍 Tìm kiếm..."
           value={search}
           onChange={e => setSearch(e.target.value)}
         />
@@ -839,7 +840,7 @@ export default function SqlTableManager({
                   const v = r[f.fk!.valueKey]
                   return (
                     <option key={String(v)} value={String(v)}>
-                      [#{v}] {f.fk!.labelBuilder(r)}
+                      {f.fk!.labelBuilder(r)}
                     </option>
                   )
                 })}
@@ -880,7 +881,6 @@ export default function SqlTableManager({
               <tr>
                 <th style={{ width: 76 }}>
                   STT
-                  <span className="sql-col-sub">{primaryKey}</span>
                 </th>
                 {columns.map(col => (
                   <th
@@ -888,10 +888,6 @@ export default function SqlTableManager({
                     style={col.minWidth ? { minWidth: Math.min(col.minWidth, 240) } : undefined}
                   >
                     {col.label}
-                    <span className="sql-col-sub">
-                      {col.key}
-                      {col.sqlType ? ` (${col.sqlType})` : ''}
-                    </span>
                   </th>
                 ))}
                 <th style={{ width: 126, textAlign: 'center' }}>Thao tác</th>
@@ -901,7 +897,7 @@ export default function SqlTableManager({
               {loading ? (
                 <tr>
                   <td colSpan={columns.length + 2} style={{ textAlign: 'center', padding: 44, color: '#64748b' }}>
-                    ⏳ Đang tải dữ liệu trực tiếp từ bảng <strong>{tableName}</strong>...
+                    ⏳ Đang tải dữ liệu...
                   </td>
                 </tr>
               ) : pageRows.length === 0 ? (
@@ -909,7 +905,7 @@ export default function SqlTableManager({
                   <td colSpan={columns.length + 2} style={{ textAlign: 'center', padding: 48, color: '#64748b' }}>
                     <div style={{ fontSize: 38, marginBottom: 8 }}>📭</div>
                     <div style={{ fontWeight: 700, fontSize: 15, color: '#334155' }}>
-                      Chưa có bản ghi nào phù hợp trong bảng <code>{tableName}</code>
+                      Chưa có bản ghi nào phù hợp
                     </div>
                     <button
                       className="sql-btn sql-btn-primary"
@@ -942,14 +938,14 @@ export default function SqlTableManager({
                           </button>
                           <button
                             className="sql-action-icon edit"
-                            title="Chỉnh sửa trực tiếp SQL"
+                            title="Chỉnh sửa"
                             onClick={() => handleOpenEdit(row)}
                           >
                             ✏️
                           </button>
                           <button
                             className="sql-action-icon delete"
-                            title="Xóa bản ghi SQL"
+                            title="Xóa bản ghi"
                             onClick={() => setDeleteTarget(row)}
                           >
                             🗑️
@@ -966,49 +962,13 @@ export default function SqlTableManager({
 
         {/* ── Pagination ── */}
         {!loading && filteredRows.length > 0 && (
-          <div className="pagination" style={{ padding: '14px 20px' }}>
-            <div className="pagination-info">
-              Hiển thị {startIndex + 1}–{Math.min(startIndex + pageSize, filteredRows.length)} /{' '}
-              <strong>{filteredRows.length}</strong> bản ghi (Bảng <code>{tableName}</code>)
-            </div>
-            <div className="pagination-controls">
-              <button
-                className="page-btn"
-                disabled={page <= 1}
-                onClick={() => setPage(1)}
-                title="Trang đầu"
-              >
-                «
-              </button>
-              <button
-                className="page-btn"
-                disabled={page <= 1}
-                onClick={() => setPage(p => Math.max(1, p - 1))}
-                title="Trang trước"
-              >
-                ‹
-              </button>
-              <span style={{ padding: '0 12px', fontSize: 13, fontWeight: 700, color: '#1e293b' }}>
-                Trang {page} / {totalPages}
-              </span>
-              <button
-                className="page-btn"
-                disabled={page >= totalPages}
-                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                title="Trang sau"
-              >
-                ›
-              </button>
-              <button
-                className="page-btn"
-                disabled={page >= totalPages}
-                onClick={() => setPage(totalPages)}
-                title="Trang cuối"
-              >
-                »
-              </button>
-            </div>
-          </div>
+          <PaginationBar
+            page={safePage}
+            totalItems={filteredRows.length}
+            pageSize={pageSize}
+            unitLabel="bản ghi"
+            onPageChange={setPage}
+          />
         )}
       </div>
 
@@ -1019,10 +979,10 @@ export default function SqlTableManager({
             <div className="sql-modal-header">
               <h3>
                 {modalMode === 'add'
-                  ? `➕ Thêm bản ghi mới – Bảng ${tableName}`
+                  ? `➕ Thêm bản ghi mới`
                   : modalMode === 'edit'
-                  ? `✏️ Chỉnh sửa bản ghi #${activeRow?.[primaryKey]} – Bảng ${tableName}`
-                  : `👁️ Chi tiết bản ghi #${activeRow?.[primaryKey]} – Bảng ${tableName}`}
+                  ? `✏️ Chỉnh sửa bản ghi #${activeRow?.[primaryKey]}`
+                  : `👁️ Chi tiết bản ghi #${activeRow?.[primaryKey]}`}
               </h3>
               <button className="sql-modal-close" onClick={() => setModalMode(null)}>
                 ✕
@@ -1035,7 +995,6 @@ export default function SqlTableManager({
                   <div className="sql-form-field">
                     <label className="sql-form-label">
                       STT
-                      <span className="sql-form-col-code">{primaryKey}</span>
                     </label>
                     <input
                       type="text"
@@ -1068,10 +1027,10 @@ export default function SqlTableManager({
                   disabled={saving}
                 >
                   {saving
-                    ? '⏳ Đang lưu SQL...'
+                    ? '⏳ Đang lưu...'
                     : modalMode === 'add'
-                    ? '➕ Lưu vào MySQL'
-                    : '💾 Cập nhật MySQL'}
+                    ? '➕ Lưu'
+                    : '💾 Cập nhật'}
                 </button>
               )}
             </div>
@@ -1084,7 +1043,7 @@ export default function SqlTableManager({
         <div className="sql-modal-overlay" onClick={() => setDeleteTarget(null)}>
           <div className="sql-modal confirm-modal" onClick={e => e.stopPropagation()}>
             <div className="sql-modal-header">
-              <h3 style={{ color: '#dc2626' }}>🗑️ Xác nhận xóa bản ghi SQL</h3>
+              <h3 style={{ color: '#dc2626' }}>🗑️ Xác nhận xóa bản ghi</h3>
               <button className="sql-modal-close" onClick={() => setDeleteTarget(null)}>
                 ✕
               </button>
@@ -1092,8 +1051,7 @@ export default function SqlTableManager({
             <div className="sql-modal-body">
               <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.65, color: '#1e293b' }}>
                 Bạn có chắc chắn muốn xóa vĩnh viễn bản ghi{' '}
-                <strong>#{deleteTarget[primaryKey]}</strong> khỏi bảng{' '}
-                <code>{tableName}</code> trong MySQL không? Hành động này không thể hoàn tác.
+                <strong>#{deleteTarget[primaryKey]}</strong> khỏi hệ thống không? Hành động này không thể hoàn tác.
               </p>
             </div>
             <div className="sql-modal-footer">
@@ -1101,7 +1059,7 @@ export default function SqlTableManager({
                 Hủy
               </button>
               <button className="sql-btn sql-btn-danger" onClick={handleConfirmDelete}>
-                🗑️ Xóa khỏi MySQL
+                🗑️ Xóa
               </button>
             </div>
           </div>

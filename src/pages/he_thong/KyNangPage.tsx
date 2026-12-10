@@ -6,7 +6,7 @@ export default function KyNangPage() {
       tableName="ky_nang"
       title="Danh mục Kỹ năng Hệ thống"
       icon="🧭"
-      description="Quản lý danh sách kỹ năng Nghe, Nói, Đọc, Viết, Chính tả, Ôn tập toàn hệ thống (Bảng ky_nang)"
+      description="Quản lý danh sách kỹ năng Nghe, Nói, Đọc, Viết, Chính tả, Ôn tập toàn hệ thống"
       primaryKey="id_ky_nang"
       filters={[
         {

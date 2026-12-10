@@ -350,6 +350,7 @@
 .bd-required { color: #ef4444; }
 
 .bd-form-group input,
+.bd-form-group select,
 .bd-form-group textarea {
   padding: 9px 12px;
   border: 1.5px solid var(--border);
@@ -362,6 +363,7 @@
   resize: vertical;
 }
 .bd-form-group input:focus,
+.bd-form-group select:focus,
 .bd-form-group textarea:focus {
   outline: none;
   border-color: #3b82f6;
@@ -448,12 +450,13 @@
 
 /* ── Pagination ── */
 .pagination {
-  margin-top: 18px;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 14px;
-  padding: 12px 16px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
   font-size: 13.5px;
   color: var(--text-muted);
   user-select: none;
@@ -465,6 +468,9 @@
 
 .pagination-controls {
   display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: auto;
   gap: 6px;
 }
 

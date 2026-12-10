@@ -674,7 +674,7 @@ function Dashboard() {
           Chào mừng đến với Vietnam Language Learning Admin{" "}
           {liveCounts && (
             <span style={{ color: "#15803d", fontWeight: 700, marginLeft: 8 }}>
-              🟢 Đang đồng bộ trực tiếp MySQL (luyenviet_chinhta_vn_1thang10)
+              🟢 Đã kết nối
             </span>
           )}
         </p>

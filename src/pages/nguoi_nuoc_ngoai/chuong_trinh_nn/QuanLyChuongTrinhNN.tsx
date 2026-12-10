@@ -12,6 +12,7 @@ import { API_ENDPOINTS } from '../../../config/apiConfig'
 import DuolingoRoadmap, { RoadmapLesson } from '../DuolingoRoadmap'
 import SixSkillsManagerModal from '../SixSkillsManagerModal'
 import '../nguoi_nuoc_ngoai_admin.css'
+import PaginationBar, { sortDescByKey } from '../../../components/PaginationBar'
 
 export type PartKey = 'ngu_am' | 'phat_am' | 'chu_de'
 export type ViewMode = 'roadmap' | 'table'
@@ -28,6 +29,8 @@ export default function QuanLyChuongTrinhNN({
   const [currentPart, setCurrentPart] = useState<PartKey>(initialPart)
   const [viewMode, setViewMode] = useState<ViewMode>('roadmap')
   const [lessons, setLessons] = useState<RoadmapLesson[]>([])
+  const [page, setPage] = useState(1)
+  const pageSize = 5
   const [loading, setLoading] = useState(false)
 
   // Modals
@@ -243,8 +246,17 @@ export default function QuanLyChuongTrinhNN({
   }
 
   useEffect(() => {
+    setPage(1)
     fetchLessons()
   }, [currentPart])
+
+  const roadmapLessons = [...lessons].sort(
+    (a: any, b: any) => Number(a.thu_tu ?? a.id ?? 0) - Number(b.thu_tu ?? b.id ?? 0)
+  )
+  const tableLessons = sortDescByKey(lessons, 'id')
+  const totalPages = Math.max(1, Math.ceil(tableLessons.length / pageSize))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const pagedTableLessons = tableLessons.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   // Toggle trạng thái kích hoạt bài học
   const toggleStatus = async (item: RoadmapLesson) => {
@@ -488,7 +500,7 @@ export default function QuanLyChuongTrinhNN({
         <DuolingoRoadmap
           partTitle={partInfo.title}
           partSubTitle={partInfo.sub}
-          lessons={lessons}
+          lessons={roadmapLessons}
           onOpenSkills={(l) => setSelectedLessonForSkills(l)}
           onOpenComprehensiveQuiz={() => {
             if (onNavigateQuiz) onNavigateQuiz(partInfo.quizRoute)
@@ -512,7 +524,7 @@ export default function QuanLyChuongTrinhNN({
                 </tr>
               </thead>
               <tbody>
-                {lessons.map((item) => (
+                {pagedTableLessons.map((item) => (
                   <tr key={item.id} style={{ opacity: item.trang_thai === 0 ? 0.6 : 1 }}>
                     {/* Mã bài */}
                     <td>
@@ -602,6 +614,13 @@ export default function QuanLyChuongTrinhNN({
               </tbody>
             </table>
           </div>
+          <PaginationBar
+            page={safePage}
+            totalItems={tableLessons.length}
+            pageSize={pageSize}
+            unitLabel={currentPart === 'chu_de' ? 'chủ đề' : 'bài học'}
+            onPageChange={setPage}
+          />
         </div>
       )}
 

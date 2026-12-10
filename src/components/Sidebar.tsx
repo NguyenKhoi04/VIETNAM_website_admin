@@ -137,7 +137,7 @@ export default function Sidebar({ isOpen, activeItem, onSelect }: SidebarProps) 
 
   return (
     <aside className={`sidebar ${isOpen ? '' : 'collapsed'}`} style={{ width: isOpen ? 295 : 0, minWidth: isOpen ? 295 : 0 }}>
-      <div className="sidebar-header">📌 Quản trị CSDL SQL (39 Bảng)</div>
+      <div className="sidebar-header">📌 Hệ thống quản lý ứng dụng Tiếng Việt</div>
 
       {sidebarZones.map((zone, zi) => {
         const isZoneCollapsed = collapsedZones.includes(zone.zoneId)

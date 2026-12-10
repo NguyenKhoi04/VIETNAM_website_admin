@@ -12,7 +12,7 @@ export default function CauHoiBaiDocPage() {
       tableName="cau_hoi_bai_doc"
       title="Câu hỏi & Đáp án Tìm hiểu Bài đọc"
       icon="❓"
-      description="Quản lý câu hỏi đọc hiểu và đáp án gợi ý cho từng bài đọc tiểu học (Bảng cau_hoi_bai_doc)"
+      description="Quản lý câu hỏi đọc hiểu và đáp án gợi ý cho từng bài đọc tiểu học"
       primaryKey="id"
       filters={[
         { key: 'bai_doc_id', label: 'Bài đọc', fk: BAI_DOC_FK },

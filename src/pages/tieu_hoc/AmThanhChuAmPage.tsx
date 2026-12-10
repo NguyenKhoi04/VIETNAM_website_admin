@@ -3,7 +3,7 @@ import SqlTableManager from '../../components/SqlTableManager'
 const CHU_AM_FK = {
   table: 'chu_am_van',
   valueKey: 'id',
-  labelBuilder: (r: Record<string, any>) => `${r.noi_dung} (Bài #${r.bai_hoc_id})`,
+  labelBuilder: (r: Record<string, any>) => `${r.noi_dung} (Bài ${r.bai_hoc_id})`,
 }
 
 export default function AmThanhChuAmPage() {
@@ -12,7 +12,7 @@ export default function AmThanhChuAmPage() {
       tableName="am_thanh_chu_am"
       title="Âm thanh Chữ / Âm / Vần (Lớp 1 Phần 1)"
       icon="🔉"
-      description="Quản lý file âm thanh đọc chính, đánh vần và câu luyện tập cho từng chữ/âm/vần Lớp 1 (Bảng am_thanh_chu_am)"
+      description="Quản lý file âm thanh đọc chính, đánh vần và câu luyện tập cho từng chữ/âm/vần Lớp 1"
       primaryKey="id"
       filters={[
         { key: 'chu_am_id', label: 'Chữ / Âm / Vần', fk: CHU_AM_FK },

@@ -12,7 +12,7 @@ export default function DoanVanPage() {
       tableName="doan_van"
       title="Quản lý Đoạn văn trong Bài đọc"
       icon="🗒️"
-      description="Quản lý chi tiết từng đoạn văn của bài tập đọc tiểu học Lớp 1, 2, 3 (Bảng doan_van)"
+      description="Quản lý chi tiết từng đoạn văn của bài tập đọc tiểu học Lớp 1, 2, 3"
       primaryKey="id"
       filters={[
         { key: 'bai_doc_id', label: 'Bài đọc', fk: BAI_DOC_FK },

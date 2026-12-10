@@ -18,7 +18,7 @@ export default function TuKhoPage() {
       tableName="tu_kho"
       title="Quản lý Từ khó trong Bài đọc"
       icon="📌"
-      description="Giải nghĩa từ khó, liên kết phương ngữ vùng miền và âm thanh phát âm mẫu (Bảng tu_kho)"
+      description="Giải nghĩa từ khó, liên kết phương ngữ vùng miền và âm thanh phát âm mẫu"
       primaryKey="id"
       filters={[
         { key: 'bai_doc_id', label: 'Bài đọc', fk: BAI_DOC_FK },

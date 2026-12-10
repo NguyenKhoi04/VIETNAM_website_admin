@@ -12,7 +12,7 @@ export default function PhienDangNhapPage() {
       tableName="phien_dang_nhap"
       title="Quản lý Phiên đăng nhập"
       icon="🔑"
-      description="Theo dõi JWT/Session token, thiết bị và trạng thái phiên đăng nhập người dùng (Bảng phien_dang_nhap)"
+      description="Theo dõi JWT/Session token, thiết bị và trạng thái phiên đăng nhập người dùng"
       primaryKey="id"
       filters={[
         {

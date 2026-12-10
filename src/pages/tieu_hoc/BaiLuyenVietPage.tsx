@@ -12,7 +12,7 @@ export default function BaiLuyenVietPage() {
       tableName="bai_luyen_viet"
       title="Quản lý Bài Luyện viết"
       icon="📓"
-      description="Danh sách các bài tập viết nét cơ bản, chữ thường, chữ hoa và từ ghép theo tuần (Bảng bai_luyen_viet)"
+      description="Danh sách các bài tập viết nét cơ bản, chữ thường, chữ hoa và từ ghép theo tuần"
       primaryKey="id"
       filters={[
         { key: 'lop_id', label: 'Khối lớp', fk: LOP_FK },

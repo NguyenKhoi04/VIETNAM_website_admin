@@ -9,7 +9,7 @@ const USER_FK = {
 const BAI_TAP_FK = {
   table: 'bai_tap_ky_nang',
   valueKey: 'id',
-  labelBuilder: (r: Record<string, any>) => `${r.tu_tv} (Bài #${r.bai_hoc_id})`,
+  labelBuilder: (r: Record<string, any>) => `${r.tu_tv} (Bài ${r.bai_hoc_id})`,
 }
 
 export default function KetQuaChinhTaNnPage() {
@@ -18,7 +18,7 @@ export default function KetQuaChinhTaNnPage() {
       tableName="ket_qua_chinh_ta"
       title="Kết quả Luyện Chính tả Người nước ngoài"
       icon="✍️"
-      description="Lịch sử câu trả lời nghe – viết chính tả của học viên người nước ngoài (Bảng ket_qua_chinh_ta)"
+      description="Lịch sử câu trả lời nghe – viết chính tả của học viên người nước ngoài"
       primaryKey="id"
       filters={[
         {

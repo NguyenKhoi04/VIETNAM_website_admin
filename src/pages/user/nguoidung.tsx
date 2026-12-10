@@ -3,6 +3,7 @@
 // ========================
 import { useState, useEffect } from 'react'
 import './NguoiDungList.css'
+import PaginationBar, { sortDescByKey } from '../../components/PaginationBar'
 
 // ── Types ──────────────────────────────────────────────────────────────
 interface VaiTro {
@@ -85,6 +86,12 @@ function IconDelete() {
   )
 }
 
+// ── Hiển thị mật khẩu dạng mã hoá (rút gọn chuỗi hash) ──
+function maskHash(hash?: string) {
+  if (!hash) return '—'
+  return '•••••' // Ẩn hoàn toàn – không hiển thị bất kỳ ký tự nào của mật khẩu/hash
+}
+
 // ── Modal Chi tiết ─────────────────────────────────────────────────────
 function NguoiDungDetailModal({ data, onClose }: { data: NguoiDung; onClose: () => void }) {
   return (
@@ -109,8 +116,8 @@ function NguoiDungDetailModal({ data, onClose }: { data: NguoiDung; onClose: () 
               <input type="text" value={data.email ?? ''} disabled />
             </div>
             <div className="bd-form-group">
-              <label>Mật khẩu</label>
-              <input type="password" value={data.mat_khau ?? ''} disabled />
+              <label>Mật khẩu (đã mã hoá)</label>
+              <input type="text" value={maskHash(data.mat_khau)} disabled />
             </div>
             <div className="bd-form-group bd-full">
               <label>Họ tên</label>
@@ -199,12 +206,13 @@ function NguoiDungModal({ mode, data, roles, onClose, onSave }: ModalProps) {
               />
             </div>
             <div className="bd-form-group">
-              <label>Mật khẩu <span className="bd-required">*</span></label>
+              <label>Mật khẩu {mode === 'add' && <span className="bd-required">*</span>}</label>
               <input
                 type="password"
+                autoComplete="new-password"
                 value={form.mat_khau ?? ''}
                 onChange={e => set('mat_khau', e.target.value)}
-                placeholder="Nhập mật khẩu"
+                placeholder={mode === 'add' ? 'Nhập mật khẩu' : 'Để trống nếu không đổi mật khẩu'}
               />
             </div>
             <div className="bd-form-group bd-full">
@@ -340,12 +348,9 @@ export default function NguoiDungList() {
     { id: 3, ma: 'MANAGER', ten_vai_tro: 'Quản lý' },
   ])
 
-  // Ẩn/hiện mật khẩu
-  const [visiblePasswords, setVisiblePasswords] = useState<Record<number, boolean>>({})
-
   // Phân trang
   const [page, setPage] = useState(1)
-  const pageSize = 10
+  const pageSize = 5
 
   const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
     setToast({ msg, type })
@@ -392,82 +397,23 @@ export default function NguoiDungList() {
     fetchRoles()
   }, [])
 
-  // ── Filter ──
-  const filteredList = list.filter(item =>
-    item.ho_ten?.toLowerCase().includes(searchTerm.toLowerCase())
+  // ── Filter & sắp xếp từ lớn đến nhỏ ──
+  const filteredList = sortDescByKey(
+    list.filter(item =>
+      item.ho_ten?.toLowerCase().includes(searchTerm.toLowerCase())
+    ),
+    'id_nguoi_dung'
   )
 
   // ── Phân trang ──
-  const totalPages = Math.ceil(filteredList.length / pageSize) || 1
-  const start = (page - 1) * pageSize
+  const totalPages = Math.max(1, Math.ceil(filteredList.length / pageSize))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const start = (safePage - 1) * pageSize
   const currentData = filteredList.slice(start, start + pageSize)
 
   useEffect(() => {
     setPage(1)
   }, [searchTerm])
-
-  const togglePassword = (id: number) => {
-    setVisiblePasswords(prev => ({
-      ...prev,
-      [id]: !prev[id],
-    }))
-  }
-
-  const renderPageButtons = () => {
-    const buttons = []
-    const maxVisible = 5
-
-    let startPage = Math.max(1, page - Math.floor(maxVisible / 2))
-    let endPage = Math.min(totalPages, startPage + maxVisible - 1)
-
-    if (endPage - startPage + 1 < maxVisible) {
-      startPage = Math.max(1, endPage - maxVisible + 1)
-    }
-
-    if (startPage > 1) {
-      buttons.push(
-        <button
-          key={1}
-          className={`page-btn ${page === 1 ? 'active' : ''}`}
-          onClick={() => setPage(1)}
-        >
-          1
-        </button>
-      )
-      if (startPage > 2) {
-        buttons.push(<span key="start-ellipsis" className="page-ellipsis">…</span>)
-      }
-    }
-
-    for (let i = startPage; i <= endPage; i++) {
-      buttons.push(
-        <button
-          key={i}
-          className={`page-btn ${page === i ? 'active' : ''}`}
-          onClick={() => setPage(i)}
-        >
-          {i}
-        </button>
-      )
-    }
-
-    if (endPage < totalPages) {
-      if (endPage < totalPages - 1) {
-        buttons.push(<span key="end-ellipsis" className="page-ellipsis">…</span>)
-      }
-      buttons.push(
-        <button
-          key={totalPages}
-          className={`page-btn ${page === totalPages ? 'active' : ''}`}
-          onClick={() => setPage(totalPages)}
-        >
-          {totalPages}
-        </button>
-      )
-    }
-
-    return buttons
-  }
 
   // ── Handlers ──
   const handleDetail = (item: NguoiDung) => setDetailItem(item)
@@ -480,7 +426,8 @@ export default function NguoiDungList() {
 
   const handleEdit = (item: NguoiDung) => {
     setModalMode('edit')
-    setEditData({ ...item })
+    // Không đưa chuỗi hash vào form – để trống = giữ nguyên mật khẩu cũ
+    setEditData({ ...item, mat_khau: '' })
     setShowModal(true)
   }
 
@@ -493,7 +440,7 @@ export default function NguoiDungList() {
       showToast('Vui lòng nhập email!', 'error')
       return
     }
-    if (!form.mat_khau?.trim()) {
+    if (modalMode === 'add' && !form.mat_khau?.trim()) {
       showToast('Vui lòng nhập mật khẩu!', 'error')
       return
     }
@@ -660,72 +607,15 @@ export default function NguoiDungList() {
                     <span className="bd-badge bd-badge-lop">{item.email}</span>
                   </td>
 
-                  {/* Cột mật khẩu + icon mắt */}
+                  {/* Cột mật khẩu – chỉ hiển thị chuỗi đã mã hoá, không cho xem mật khẩu gốc */}
                   <td>
                     {item.mat_khau ? (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span
-                          style={{
-                            fontFamily: 'monospace',
-                            letterSpacing: 1,
-                            color: '#343a40',
-                          }}
-                        >
-                          {visiblePasswords[item.id_nguoi_dung]
-                            ? item.mat_khau
-                            : '••••••••'}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => togglePassword(item.id_nguoi_dung)}
-                          title={
-                            visiblePasswords[item.id_nguoi_dung]
-                              ? 'Ẩn mật khẩu'
-                              : 'Hiện mật khẩu'
-                          }
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            cursor: 'pointer',
-                            padding: 2,
-                            display: 'flex',
-                            alignItems: 'center',
-                            color: '#343a40',
-                          }}
-                        >
-                          {visiblePasswords[item.id_nguoi_dung] ? (
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="16"
-                              height="16"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                              <line x1="1" y1="1" x2="23" y2="23" />
-                            </svg>
-                          ) : (
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="16"
-                              height="16"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                              <circle cx="12" cy="12" r="3" />
-                            </svg>
-                          )}
-                        </button>
-                      </div>
+                      <span
+                        title="Mật khẩu đã được mã hoá"
+                        style={{ fontFamily: 'monospace', fontSize: 12, color: '#64748b', whiteSpace: 'nowrap' }}
+                      >
+                        {maskHash(item.mat_khau)}
+                      </span>
                     ) : (
                       <span style={{ color: 'var(--color-danger)' }}>—</span>
                     )}
@@ -778,32 +668,14 @@ export default function NguoiDungList() {
         </table>
 
         {/* Phân trang */}
-        {!loading && filteredList.length > 0 && totalPages > 1 && (
-          <div className="pagination">
-            <div className="pagination-info">
-              Hiển thị {start + 1}–{Math.min(start + pageSize, filteredList.length)} /{' '}
-              {filteredList.length} người dùng
-            </div>
-            <div className="pagination-controls">
-              <button
-                className="page-btn"
-                onClick={() => setPage(p => Math.max(1, p - 1))}
-                disabled={page === 1}
-                title="Trang trước"
-              >
-                ‹
-              </button>
-              {renderPageButtons()}
-              <button
-                className="page-btn"
-                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                disabled={page === totalPages}
-                title="Trang sau"
-              >
-                ›
-              </button>
-            </div>
-          </div>
+        {!loading && filteredList.length > 0 && (
+          <PaginationBar
+            page={safePage}
+            totalItems={filteredList.length}
+            pageSize={pageSize}
+            unitLabel="người dùng"
+            onPageChange={setPage}
+          />
         )}
       </div>
 

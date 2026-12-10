@@ -6,7 +6,7 @@ export default function AmThanhTtsPage() {
       tableName="am_thanh_tts"
       title="Thư viện Âm thanh TTS"
       icon="🔊"
-      description="Quản lý kho âm thanh phát âm Text-To-Speech, thu âm và upload toàn hệ thống (Bảng am_thanh_tts)"
+      description="Quản lý kho âm thanh phát âm Text-To-Speech, thu âm và upload toàn hệ thống"
       primaryKey="id"
       filters={[
         {

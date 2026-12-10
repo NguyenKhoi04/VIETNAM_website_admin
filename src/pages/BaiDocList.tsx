@@ -5,6 +5,7 @@
 import { useState, useEffect } from 'react'
 import BASE_URL from '../config/apiConfig'
 import './BaiDocList.css'
+import PaginationBar, { sortDescByKey } from '../components/PaginationBar'
 
 // ── Types ──────────────────────────────────────────────────────────────
 interface BaiDoc {
@@ -331,7 +332,7 @@ export default function BaiDocList() {
 
   // Phân trang
   const [page, setPage] = useState(1)
-  const pageSize = 10
+  const pageSize = 5
 
   const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
     setToast({ msg, type })
@@ -385,71 +386,19 @@ export default function BaiDocList() {
     setPage(1)
   }, [filterLop, searchTerm])
 
-  // ── Filter theo tên bài (client-side) ──
-  const filteredList = list.filter(item =>
-    item.ten_bai?.toLowerCase().includes(searchTerm.toLowerCase())
+  // ── Filter theo tên bài & sắp xếp từ lớn đến nhỏ ──
+  const filteredList = sortDescByKey(
+    list.filter(item =>
+      item.ten_bai?.toLowerCase().includes(searchTerm.toLowerCase())
+    ),
+    'id'
   )
 
   // ── Phân trang ──
-  const totalPages = Math.ceil(filteredList.length / pageSize) || 1
-  const start = (page - 1) * pageSize
+  const totalPages = Math.max(1, Math.ceil(filteredList.length / pageSize))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const start = (safePage - 1) * pageSize
   const currentData = filteredList.slice(start, start + pageSize)
-
-  const renderPageButtons = () => {
-    const buttons = []
-    const maxVisible = 5
-
-    let startPage = Math.max(1, page - Math.floor(maxVisible / 2))
-    let endPage = Math.min(totalPages, startPage + maxVisible - 1)
-
-    if (endPage - startPage + 1 < maxVisible) {
-      startPage = Math.max(1, endPage - maxVisible + 1)
-    }
-
-    if (startPage > 1) {
-      buttons.push(
-        <button
-          key={1}
-          className={`page-btn ${page === 1 ? 'active' : ''}`}
-          onClick={() => setPage(1)}
-        >
-          1
-        </button>
-      )
-      if (startPage > 2) {
-        buttons.push(<span key="start-ellipsis" className="page-ellipsis">…</span>)
-      }
-    }
-
-    for (let i = startPage; i <= endPage; i++) {
-      buttons.push(
-        <button
-          key={i}
-          className={`page-btn ${page === i ? 'active' : ''}`}
-          onClick={() => setPage(i)}
-        >
-          {i}
-        </button>
-      )
-    }
-
-    if (endPage < totalPages) {
-      if (endPage < totalPages - 1) {
-        buttons.push(<span key="end-ellipsis" className="page-ellipsis">…</span>)
-      }
-      buttons.push(
-        <button
-          key={totalPages}
-          className={`page-btn ${page === totalPages ? 'active' : ''}`}
-          onClick={() => setPage(totalPages)}
-        >
-          {totalPages}
-        </button>
-      )
-    }
-
-    return buttons
-  }
 
   // ── Handlers ──
   const handleAdd = () => {
@@ -532,7 +481,7 @@ export default function BaiDocList() {
                 </span>
               ) : (
                 <span style={{ fontSize: '12px', background: '#dcfce7', color: '#166534', border: '1px solid #bbf7d0', borderRadius: '12px', padding: '2px 8px', fontWeight: 500 }}>
-                  🟢 MySQL ({API_BASE})
+                  🟢 Đã kết nối
                 </span>
               )}
             </span>
@@ -711,31 +660,14 @@ export default function BaiDocList() {
         </table>
 
         {/* Phân trang */}
-        {!loading && filteredList.length > 0 && totalPages > 1 && (
-          <div className="pagination">
-            <div className="pagination-info">
-              Hiển thị {start + 1}–{Math.min(start + pageSize, filteredList.length)} / {filteredList.length} bài đọc
-            </div>
-            <div className="pagination-controls">
-              <button
-                className="page-btn"
-                onClick={() => setPage(p => Math.max(1, p - 1))}
-                disabled={page === 1}
-                title="Trang trước"
-              >
-                ‹
-              </button>
-              {renderPageButtons()}
-              <button
-                className="page-btn"
-                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                disabled={page === totalPages}
-                title="Trang sau"
-              >
-                ›
-              </button>
-            </div>
-          </div>
+        {!loading && filteredList.length > 0 && (
+          <PaginationBar
+            page={safePage}
+            totalItems={filteredList.length}
+            pageSize={pageSize}
+            unitLabel="bài đọc"
+            onPageChange={setPage}
+          />
         )}
       </div>
 

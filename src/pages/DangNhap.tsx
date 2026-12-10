@@ -62,7 +62,7 @@ export default function DangNhap({ onLogin }: DangNhapProps) {
         setError(data?.message || "Tên đăng nhập hoặc mật khẩu không đúng!");
       }
     } catch {
-      setError("Không thể kết nối đến server MySQL. Vui lòng kiểm tra backend cổng 5000!");
+      setError("Không thể kết nối đến máy chủ. Vui lòng thử lại sau!");
     } finally {
       setLoading(false);
     }

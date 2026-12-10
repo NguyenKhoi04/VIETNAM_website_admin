@@ -7,6 +7,7 @@ import React, { useState, useEffect } from 'react'
 import { API_ENDPOINTS } from '../../config/apiConfig'
 import { PhanBaiNNModel, BaiHocNNModel } from './types'
 import './nguoi_nuoc_ngoai_admin.css'
+import PaginationBar, { sortDescByKey } from '../../components/PaginationBar'
 
 // Dữ liệu mẫu khởi tạo dự phòng nếu MySQL trống
 const INITIAL_PHAN_BAI: (PhanBaiNNModel & { ma_bai?: string })[] = [
@@ -120,9 +121,9 @@ export default function PhanBaiNN() {
         })
       }
       await fetchPhanBaiFromDB()
-      alert('Đồng bộ danh sách phần bài học lên MySQL thành công!')
+      alert('Đồng bộ danh sách phần bài học thành công!')
     } catch {
-      alert('Lỗi nạp phần bài học lên MySQL. Vui lòng kiểm tra backend server!')
+      alert('Lỗi nạp phần bài học. Vui lòng thử lại sau!')
     } finally {
       setLoading(false)
     }
@@ -228,19 +229,33 @@ export default function PhanBaiNN() {
     setDeleteModalOpen(false)
   }
 
-  // Lọc tìm kiếm
-  const filtered = list.filter(item => {
-    const matchSearch =
-      (item.ten_phan_vn || '').toLowerCase().includes(search.toLowerCase()) ||
-      (item.ten_phan_en || '').toLowerCase().includes(search.toLowerCase()) ||
-      (item.noi_dung || '').toLowerCase().includes(search.toLowerCase()) ||
-      (item.ma_bai || '').toLowerCase().includes(search.toLowerCase())
+  const [page, setPage] = useState(1)
+  const pageSize = 5
 
-    const matchLesson =
-      selectedBaiHocId === 'all' || Number(item.bai_hoc_id) === Number(selectedBaiHocId)
+  useEffect(() => {
+    setPage(1)
+  }, [search, selectedBaiHocId])
 
-    return matchSearch && matchLesson
-  })
+  // Lọc tìm kiếm & sắp xếp từ lớn đến nhỏ
+  const filtered = sortDescByKey(
+    list.filter(item => {
+      const matchSearch =
+        (item.ten_phan_vn || '').toLowerCase().includes(search.toLowerCase()) ||
+        (item.ten_phan_en || '').toLowerCase().includes(search.toLowerCase()) ||
+        (item.noi_dung || '').toLowerCase().includes(search.toLowerCase()) ||
+        (item.ma_bai || '').toLowerCase().includes(search.toLowerCase())
+
+      const matchLesson =
+        selectedBaiHocId === 'all' || Number(item.bai_hoc_id) === Number(selectedBaiHocId)
+
+      return matchSearch && matchLesson
+    }),
+    'id'
+  )
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const pageData = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   // Thống kê
   const totalCount = list.length
@@ -258,11 +273,11 @@ export default function PhanBaiNN() {
             </h2>
             {dbStatus === 'connected' ? (
               <span className="nnn-badge-sync" style={{ background: 'rgba(16,185,129,0.15)', color: '#059669', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
-                🟢 MySQL Đồng bộ
+                🟢 Đã kết nối
               </span>
             ) : dbStatus === 'syncing' ? (
               <span className="nnn-badge-sync" style={{ background: 'rgba(59,130,246,0.15)', color: '#2563eb', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
-                🔄 Đang nạp MySQL...
+                🔄 Đang tải...
               </span>
             ) : (
               <span className="nnn-badge-sync" style={{ background: 'rgba(245,158,11,0.15)', color: '#d97706', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
@@ -271,16 +286,16 @@ export default function PhanBaiNN() {
             )}
           </div>
           <p className="nnn-admin-subtitle">
-            Quản trị các phần nội dung nhỏ (Part 1, 2, 3...) bên trong từng bài học (Đồng bộ trực tiếp bảng <code>phan_bai_nn</code> MySQL)
+            Quản trị các phần nội dung nhỏ (Part 1, 2, 3...) bên trong từng bài học
           </p>
         </div>
 
         <div className="nnn-topbar-actions" style={{ display: 'flex', gap: 8 }}>
-          <button className="nnn-btn" onClick={fetchPhanBaiFromDB} title="Tải lại từ MySQL" disabled={loading}>
+          <button className="nnn-btn" onClick={fetchPhanBaiFromDB} title="Tải lại" disabled={loading}>
             🔄 Làm mới
           </button>
-          <button className="nnn-btn" onClick={handleSyncSeedToDB} title="Nạp nhanh các phần bài mẫu lên MySQL" disabled={loading}>
-            ☁️ Nạp mẫu MySQL
+          <button className="nnn-btn" onClick={handleSyncSeedToDB} title="Nạp nhanh các phần bài mẫu" disabled={loading}>
+            ☁️ Nạp mẫu
           </button>
           <button className="nnn-btn nnn-btn-primary" onClick={handleOpenCreate}>
             ＋ Thêm phần bài mới
@@ -361,7 +376,7 @@ export default function PhanBaiNN() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map(item => (
+              {pageData.map(item => (
                 <tr key={item.id}>
                   <td>
                     <code style={{ fontSize: '12px', color: '#64748b' }}>#{item.id}</code>
@@ -455,6 +470,13 @@ export default function PhanBaiNN() {
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={safePage}
+          totalItems={filtered.length}
+          pageSize={pageSize}
+          unitLabel="phần bài"
+          onPageChange={setPage}
+        />
       </div>
 
       {/* ── MODAL: CHI TIẾT PHẦN BÀI ── */}

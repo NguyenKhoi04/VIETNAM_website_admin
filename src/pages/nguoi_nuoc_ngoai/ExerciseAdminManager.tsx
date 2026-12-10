@@ -12,6 +12,7 @@ import PhuongAnMenuInput, {
   serializePhuongAnState,
 } from '../../components/PhuongAnMenuInput'
 import './nguoi_nuoc_ngoai_admin.css'
+import PaginationBar, { sortDescByKey } from '../../components/PaginationBar'
 import {
   McqQuestion,
   FillQuestion,
@@ -323,9 +324,9 @@ export default function ExerciseAdminManager({
         })
       }
       await fetchQuestionsFromDB()
-      alert(`Đã nạp thành công 50 câu hỏi của ${title} lên MySQL (bảng cau_hoi_nn)!`)
+      alert(`Đã nạp thành công 50 câu hỏi của ${title}!`)
     } catch {
-      alert('Lỗi nạp câu hỏi lên MySQL. Vui lòng kiểm tra backend server!')
+      alert('Lỗi nạp câu hỏi. Vui lòng thử lại sau!')
     } finally {
       setLoading(false)
     }
@@ -337,6 +338,12 @@ export default function ExerciseAdminManager({
   // Bộ lọc & tìm kiếm
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all')
+  const [page, setPage] = useState(1)
+  const pageSize = 5
+
+  useEffect(() => {
+    setPage(1)
+  }, [currentTab, searchTerm, statusFilter])
 
   // Modals state
   const [selectedQuestion, setSelectedQuestion] = useState<UnifiedQuestion | null>(null)
@@ -561,9 +568,9 @@ export default function ExerciseAdminManager({
     return allUnifiedList.filter(q => q.kindType === targetKind)
   }, [allUnifiedList, currentTab])
 
-  // Lọc theo Search & Status
+  // Lọc theo Search & Status & sắp xếp từ lớn đến nhỏ theo ID
   const finalList = useMemo(() => {
-    return tabFilteredList.filter(item => {
+    const matched = tabFilteredList.filter(item => {
       const matchSearch =
         item.promptOrQuestion.toLowerCase().includes(searchTerm.toLowerCase()) ||
         item.correctAnswer.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -574,7 +581,13 @@ export default function ExerciseAdminManager({
 
       return matchSearch && matchStatus
     })
+    return sortDescByKey(matched, 'originalId')
   }, [tabFilteredList, searchTerm, statusFilter])
+
+  const totalPages = Math.max(1, Math.ceil(finalList.length / pageSize))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const startOffset = (safePage - 1) * pageSize
+  const pagedList = finalList.slice(startOffset, startOffset + pageSize)
 
   // Thống kê
   const totalCount = allUnifiedList.length
@@ -954,7 +967,7 @@ export default function ExerciseAdminManager({
             </h2>
             {dbStatus === 'connected' ? (
               <span className="nnn-badge-sync" style={{ background: 'rgba(16,185,129,0.15)', color: '#059669', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
-                🟢 MySQL Đồng bộ
+                🟢 Đã kết nối
               </span>
             ) : (
               <span className="nnn-badge-sync" style={{ background: 'rgba(245,158,11,0.15)', color: '#d97706', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
@@ -962,15 +975,15 @@ export default function ExerciseAdminManager({
               </span>
             )}
           </div>
-          <p className="nnn-admin-subtitle">{description} · (Đồng bộ trực tiếp bảng <code>cau_hoi_nn</code> MySQL)</p>
+          <p className="nnn-admin-subtitle">{description} ·</p>
         </div>
 
         <div className="nnn-topbar-actions" style={{ display: 'flex', gap: 8 }}>
-          <button className="nnn-btn" onClick={fetchQuestionsFromDB} title="Tải lại từ MySQL" disabled={loading}>
+          <button className="nnn-btn" onClick={fetchQuestionsFromDB} title="Tải lại" disabled={loading}>
             🔄 Làm mới
           </button>
-          <button className="nnn-btn" onClick={handleSyncAllToDB} title="Nạp nhanh 50 câu hỏi này lên MySQL" disabled={loading}>
-            ☁️ Nạp vào MySQL
+          <button className="nnn-btn" onClick={handleSyncAllToDB} title="Nạp nhanh 50 câu hỏi này" disabled={loading}>
+            ☁️ Nạp dữ liệu
           </button>
           <button className="nnn-btn nnn-btn-primary" onClick={() => setCreateModalOpen(true)}>
             ＋ Thêm câu hỏi mới
@@ -1121,7 +1134,7 @@ export default function ExerciseAdminManager({
               </tr>
             </thead>
             <tbody>
-              {finalList.map((item, index) => {
+              {pagedList.map((item, index) => {
                 const kindClassMap: Record<string, string> = {
                   mcq: 'nnn-kind-mcq',
                   fill: 'nnn-kind-fill',
@@ -1135,7 +1148,7 @@ export default function ExerciseAdminManager({
                     {/* 1. STT / ID */}
                     <td>
                       <div style={{ fontWeight: 700, color: 'var(--text-muted)', fontSize: '12px' }}>
-                        #{index + 1}
+                        #{startOffset + index + 1}
                       </div>
                       <code style={{ fontSize: '10px', color: '#94a3b8' }}>ID:{item.originalId}</code>
                     </td>
@@ -1335,6 +1348,13 @@ export default function ExerciseAdminManager({
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={safePage}
+          totalItems={finalList.length}
+          pageSize={pageSize}
+          unitLabel="câu hỏi"
+          onPageChange={setPage}
+        />
       </div>
 
       {/* ── MODAL: XEM CHI TIẾT CÂU HỎI ── */}

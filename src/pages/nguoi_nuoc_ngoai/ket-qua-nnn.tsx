@@ -4,6 +4,7 @@
 // ============================================================================
 import React, { useState, useEffect } from 'react'
 import { API_ENDPOINTS } from '../../config/apiConfig'
+import PaginationBar, { sortDescByKey } from '../../components/PaginationBar'
 
 export interface KetQuaNNN {
   id: number
@@ -114,7 +115,7 @@ export default function KetQuaNNN() {
     setDbSyncStatus('syncing')
     try {
       const res = await fetch(API_ENDPOINTS.KET_QUA_CHINH_TA)
-      if (!res.ok) throw new Error('Không thể tải từ máy chủ MySQL')
+      if (!res.ok) throw new Error('Không thể tải dữ liệu từ máy chủ')
       const data = await res.json()
       if (Array.isArray(data) && data.length > 0) {
         setList(data.map(mapRowToKetQua))
@@ -133,13 +134,27 @@ export default function KetQuaNNN() {
     fetchResultsFromDB()
   }, [])
 
-  const filtered = list.filter(r => {
-    const matchSearch =
-      r.hoc_vien.toLowerCase().includes(search.toLowerCase()) ||
-      r.quoc_gia.toLowerCase().includes(search.toLowerCase())
-    const matchBai = baiFilter === 'all' || r.bai === baiFilter
-    return matchSearch && matchBai
-  })
+  const [page, setPage] = useState(1)
+  const pageSize = 5
+
+  useEffect(() => {
+    setPage(1)
+  }, [search, baiFilter])
+
+  const filtered = sortDescByKey(
+    list.filter(r => {
+      const matchSearch =
+        r.hoc_vien.toLowerCase().includes(search.toLowerCase()) ||
+        r.quoc_gia.toLowerCase().includes(search.toLowerCase())
+      const matchBai = baiFilter === 'all' || r.bai === baiFilter
+      return matchSearch && matchBai
+    }),
+    'id'
+  )
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const pageData = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   const avg = filtered.length > 0
     ? Math.round(filtered.reduce((s, r) => s + r.phan_tram, 0) / filtered.length)
@@ -159,7 +174,7 @@ export default function KetQuaNNN() {
             <h2 className="nnn-admin-title">🏆 Quản lý Kết quả học tập – Người nước ngoài</h2>
             {dbSyncStatus === 'connected' ? (
               <span className="nnn-badge-sync" style={{ background: 'rgba(16,185,129,0.15)', color: '#059669', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
-                🟢 MySQL Đồng bộ
+                🟢 Đã kết nối
               </span>
             ) : dbSyncStatus === 'syncing' ? (
               <span className="nnn-badge-sync" style={{ background: 'rgba(59,130,246,0.15)', color: '#2563eb', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
@@ -171,11 +186,11 @@ export default function KetQuaNNN() {
               </span>
             )}
           </div>
-          <p className="nnn-admin-desc">Theo dõi báo cáo và bảng điểm thực hiện bài tập của học viên (Đồng bộ bảng <code>ket_qua_chinh_ta</code> MySQL)</p>
+          <p className="nnn-admin-desc">Theo dõi báo cáo và bảng điểm thực hiện bài tập của học viên</p>
         </div>
         <div>
-          <button className="nnn-btn" onClick={fetchResultsFromDB} disabled={loading} title="Tải lại từ MySQL">
-            🔄 Làm mới MySQL
+          <button className="nnn-btn" onClick={fetchResultsFromDB} disabled={loading} title="Tải lại">
+            🔄 Làm mới
           </button>
         </div>
       </div>
@@ -244,7 +259,7 @@ export default function KetQuaNNN() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map(r => (
+              {pageData.map(r => (
                 <tr key={r.id}>
                   <td style={{ color: 'var(--text-muted)', fontSize: '12px' }}>#{r.id}</td>
                   <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{r.hoc_vien}</td>
@@ -308,6 +323,13 @@ export default function KetQuaNNN() {
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={safePage}
+          totalItems={filtered.length}
+          pageSize={pageSize}
+          unitLabel="kết quả"
+          onPageChange={setPage}
+        />
       </div>
 
       {/* ── Modal Chi tiết Bảng điểm học viên ── */}

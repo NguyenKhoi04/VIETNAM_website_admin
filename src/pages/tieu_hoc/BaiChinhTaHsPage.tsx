@@ -12,7 +12,7 @@ export default function BaiChinhTaHsPage() {
       tableName="bai_chinh_ta_hs"
       title="Danh mục Bài Luyện Chính tả Tiểu học"
       icon="📜"
-      description="Quản lý đề bài chính tả nghe – viết, đoạn văn chuẩn chấm điểm OCR và hướng dẫn cho học sinh Lớp 1, 2, 3 (Bảng bai_chinh_ta_hs)"
+      description="Quản lý đề bài chính tả nghe – viết, đoạn văn chuẩn chấm điểm OCR và hướng dẫn cho học sinh Lớp 1, 2, 3"
       primaryKey="id"
       filters={[
         { key: 'lop_id', label: 'Khối lớp', fk: LOP_FK },

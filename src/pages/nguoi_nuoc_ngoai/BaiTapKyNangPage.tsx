@@ -18,7 +18,7 @@ export default function BaiTapKyNangPage() {
       tableName="bai_tap_ky_nang"
       title="Bài tập Luyện Kỹ năng (Nghe – Nói – Đọc – Viết)"
       icon="🎧"
-      description="Quản lý câu/từ luyện tập theo từng kỹ năng Nghe, Nói, Đọc, Viết cho người nước ngoài (Bảng bai_tap_ky_nang)"
+      description="Quản lý câu/từ luyện tập theo từng kỹ năng Nghe, Nói, Đọc, Viết cho người nước ngoài"
       primaryKey="id"
       filters={[
         { key: 'bai_hoc_id', label: 'Bài học / Chủ đề', fk: BAI_HOC_NN_FK },

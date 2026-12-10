@@ -5,6 +5,7 @@
 import React, { useState, useEffect } from 'react'
 import { API_ENDPOINTS } from '../../config/apiConfig'
 import './nguoi_nuoc_ngoai_admin.css'
+import PaginationBar, { sortDescByKey } from '../../components/PaginationBar'
 
 export interface ChuDeNNN {
   id: number
@@ -221,7 +222,7 @@ export default function DanhSachChuDeP3({ onSelectTopic }: DanhSachChuDeP3Props)
     setDbSyncStatus('syncing')
     try {
       const res = await fetch(`${API_ENDPOINTS.BAI_HOC_NN}?loai_phan=chu_de`)
-      if (!res.ok) throw new Error('Không thể tải từ máy chủ MySQL')
+      if (!res.ok) throw new Error('Không thể tải dữ liệu từ máy chủ')
       const data = await res.json()
       if (Array.isArray(data) && data.length > 0) {
         setTopics(data.map(mapRowToChuDe))
@@ -263,21 +264,35 @@ export default function DanhSachChuDeP3({ onSelectTopic }: DanhSachChuDeP3Props)
         })
       }
       await fetchTopicsFromDB()
-      alert('Đồng bộ danh sách chủ đề lên MySQL thành công!')
+      alert('Đồng bộ danh sách chủ đề thành công!')
     } catch {
-      alert('Lỗi đồng bộ dữ liệu lên MySQL. Vui lòng kiểm tra backend server!')
+      alert('Lỗi đồng bộ dữ liệu. Vui lòng thử lại sau!')
     }
   }
 
-  const filtered = topics.filter(t => {
-    const matchSearch =
-      t.ten_chu_de.toLowerCase().includes(search.toLowerCase()) ||
-      t.ten_tieng_anh.toLowerCase().includes(search.toLowerCase()) ||
-      t.ma_chu_de.toLowerCase().includes(search.toLowerCase()) ||
-      t.tinh_huong.toLowerCase().includes(search.toLowerCase())
-    const matchLevel = levelFilter === 'all' || t.cap_do === levelFilter
-    return matchSearch && matchLevel
-  })
+  const [page, setPage] = useState(1)
+  const pageSize = 5
+
+  useEffect(() => {
+    setPage(1)
+  }, [search, levelFilter])
+
+  const filtered = sortDescByKey(
+    topics.filter(t => {
+      const matchSearch =
+        t.ten_chu_de.toLowerCase().includes(search.toLowerCase()) ||
+        t.ten_tieng_anh.toLowerCase().includes(search.toLowerCase()) ||
+        t.ma_chu_de.toLowerCase().includes(search.toLowerCase()) ||
+        t.tinh_huong.toLowerCase().includes(search.toLowerCase())
+      const matchLevel = levelFilter === 'all' || t.cap_do === levelFilter
+      return matchSearch && matchLevel
+    }),
+    'id'
+  )
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const pageData = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   // Thống kê
   const totalCount = topics.length
@@ -460,11 +475,11 @@ export default function DanhSachChuDeP3({ onSelectTopic }: DanhSachChuDeP3Props)
             </h2>
             {dbSyncStatus === 'connected' ? (
               <span className="nnn-badge-sync" style={{ background: 'rgba(16,185,129,0.15)', color: '#059669', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
-                🟢 MySQL Đồng bộ
+                🟢 Đã kết nối
               </span>
             ) : dbSyncStatus === 'syncing' ? (
               <span className="nnn-badge-sync" style={{ background: 'rgba(59,130,246,0.15)', color: '#2563eb', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
-                🔄 Đang nạp MySQL...
+                🔄 Đang tải...
               </span>
             ) : (
               <span className="nnn-badge-sync" style={{ background: 'rgba(245,158,11,0.15)', color: '#d97706', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
@@ -473,15 +488,15 @@ export default function DanhSachChuDeP3({ onSelectTopic }: DanhSachChuDeP3Props)
             )}
           </div>
           <p className="nnn-admin-subtitle">
-            Quản trị các chủ đề giao tiếp thực tế cho người nước ngoài (Đồng bộ trực tiếp bảng <code>bai_hoc_nn</code> MySQL)
+            Quản trị các chủ đề giao tiếp thực tế cho người nước ngoài
           </p>
         </div>
         <div className="nnn-topbar-actions" style={{ display: 'flex', gap: 8 }}>
-          <button className="nnn-btn" onClick={fetchTopicsFromDB} title="Tải lại từ MySQL" disabled={loading}>
+          <button className="nnn-btn" onClick={fetchTopicsFromDB} title="Tải lại" disabled={loading}>
             🔄 Làm mới
           </button>
-          <button className="nnn-btn" onClick={handleSyncSeedToDB} title="Khởi tạo hoặc đồng bộ toàn bộ chủ đề lên MySQL">
-            ☁️ Đồng bộ MySQL
+          <button className="nnn-btn" onClick={handleSyncSeedToDB} title="Khởi tạo hoặc đồng bộ toàn bộ chủ đề">
+            ☁️ Đồng bộ
           </button>
           <button className="nnn-btn nnn-btn-primary" onClick={handleOpenCreate}>
             ＋ Thêm chủ đề mới
@@ -570,7 +585,7 @@ export default function DanhSachChuDeP3({ onSelectTopic }: DanhSachChuDeP3Props)
               </tr>
             </thead>
             <tbody>
-              {filtered.map(t => (
+              {pageData.map(t => (
                 <tr key={t.id} style={{ opacity: t.trang_thai === 'inactive' ? 0.6 : 1 }}>
                   <td>
                     <code style={{ fontWeight: 800, color: 'var(--accent)', fontSize: '12px' }}>
@@ -669,6 +684,13 @@ export default function DanhSachChuDeP3({ onSelectTopic }: DanhSachChuDeP3Props)
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={safePage}
+          totalItems={filtered.length}
+          pageSize={pageSize}
+          unitLabel="chủ đề"
+          onPageChange={setPage}
+        />
       </div>
 
       {/* ── MODAL: CHI TIẾT CHỦ ĐỀ ── */}

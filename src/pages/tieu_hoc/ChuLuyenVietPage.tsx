@@ -12,7 +12,7 @@ export default function ChuLuyenVietPage() {
       tableName="chu_luyen_viet"
       title="Chữ cái & Video Hướng dẫn Luyện viết"
       icon="🖊️"
-      description="Quản lý từng chữ cái, từ ghép và video mô phỏng nét viết chuẩn tiểu học (Bảng chu_luyen_viet)"
+      description="Quản lý từng chữ cái, từ ghép và video mô phỏng nét viết chuẩn tiểu học"
       primaryKey="id"
       filters={[
         { key: 'bai_luyen_id', label: 'Bài luyện viết', fk: BAI_LUYEN_FK },

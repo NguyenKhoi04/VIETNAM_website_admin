@@ -12,7 +12,7 @@ export default function NhanDienHinhAnhPage() {
       tableName="nhan_dien_hinh_anh"
       title="Lịch sử Nhận diện Hình ảnh AI"
       icon="📷"
-      description="Quản lý kết quả AI nhận diện vật thể từ ảnh chụp sang chữ viết và âm thanh (Bảng nhan_dien_hinh_anh)"
+      description="Quản lý kết quả AI nhận diện vật thể từ ảnh chụp sang chữ viết và âm thanh"
       primaryKey="id"
       filters={[
         {

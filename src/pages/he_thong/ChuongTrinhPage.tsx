@@ -6,7 +6,7 @@ export default function ChuongTrinhPage() {
       tableName="chuong_trinh"
       title="Quản lý Chương trình học"
       icon="🎓"
-      description="Quản lý danh mục chương trình đào tạo cho Học sinh tiểu học và Người nước ngoài (Bảng chuong_trinh)"
+      description="Quản lý danh mục chương trình đào tạo cho Học sinh tiểu học và Người nước ngoài"
       primaryKey="id_chuong_trinh"
       filters={[
         {

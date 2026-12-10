@@ -4,15 +4,24 @@
 import React, { useState, useEffect } from 'react'
 import './tuanhoc_lop1.css'
 import { UploadImg } from './UploadImg'
+import PaginationBar, { sortDescByKey } from '../../components/PaginationBar'
 
 // ── Types ──────────────────────────────────────────────────────────────────
+interface TuanHocOption {
+  id: number
+  so_tuan: number
+  ten_tuan: string
+  thu_tu: number
+}
+
 interface BaihocLop1 {
-  id: number,
-  tuan_id: number,
-  thu_tu: number,
-  ten_bai_hoc: string,
-  hinh_anh_bai: string,
-  
+  id: number
+  tuan_id: number
+  so_tuan?: number
+  ten_tuan?: string
+  thu_tu: number
+  ten_bai_hoc: string
+  hinh_anh_bai: string
 }
 
 // ── Cấu hình URL backend ───────────────────────────────────────────────────
@@ -90,7 +99,15 @@ function IconDelete() {
 }
 
 // ── Modal Chi tiết ─────────────────────────────────────────────────────────
-function BaihocLop1DetailModal({ data, onClose }: { data: BaihocLop1; onClose: () => void }) {
+function BaihocLop1DetailModal({
+  data,
+  tuanLabel,
+  onClose,
+}: {
+  data: BaihocLop1
+  tuanLabel: string
+  onClose: () => void
+}) {
   return (
     <div className="bai-doc-modal-overlay" onClick={onClose}>
       <div className="bai-doc-modal" onClick={e => e.stopPropagation()}>
@@ -101,8 +118,8 @@ function BaihocLop1DetailModal({ data, onClose }: { data: BaihocLop1; onClose: (
         <div className="bai-doc-modal-body">
           <div className="bd-form-grid">
             <div className="bd-form-group">
-              <label>bài học</label>
-              <input type="number" value={data.tuan_id ?? ''} disabled />
+              <label>Tuần học (Khoá phụ tuan_id)</label>
+              <input type="text" value={tuanLabel} disabled />
             </div>
             <div className="bd-form-group">
               <label>Tên bài học</label>
@@ -111,6 +128,10 @@ function BaihocLop1DetailModal({ data, onClose }: { data: BaihocLop1; onClose: (
             <div className="bd-form-group">
               <label>Thứ tự</label>
               <input type="number" value={data.thu_tu ?? ''} disabled />
+            </div>
+            <div className="bd-form-group">
+              <label>ID bài học</label>
+              <input type="number" value={data.id ?? ''} disabled />
             </div>
             <div className="bd-form-group" style={{ gridColumn: 'span 2' }}>
               <label>Hình ảnh bài học</label>
@@ -146,11 +167,12 @@ function BaihocLop1DetailModal({ data, onClose }: { data: BaihocLop1; onClose: (
 interface ModalProps {
   mode: 'add' | 'edit'
   data: Partial<BaihocLop1>
+  tuanList: TuanHocOption[]
   onClose: () => void
   onSave: (data: Partial<BaihocLop1>, file: File | null) => void
 }
 
-function BaihocLop1Modal({ mode, data, onClose, onSave }: ModalProps) {
+function BaihocLop1Modal({ mode, data, tuanList, onClose, onSave }: ModalProps) {
   const [form, setForm] = useState<Partial<BaihocLop1>>(data)
   const [anhBai, setAnhBai] = useState<File | null>(null)
 
@@ -178,14 +200,18 @@ function BaihocLop1Modal({ mode, data, onClose, onSave }: ModalProps) {
         <div className="bai-doc-modal-body">
           <div className="bd-form-grid">
             <div className="bd-form-group">
-              <label>bài học<span className="bd-required">*</span></label>
-              <input
-                type="number"
+              <label>Tuần học <span className="bd-required">*</span></label>
+              <select
                 value={form.tuan_id ?? ''}
-                min={1}
-                onChange={e => set('tuan_id', Number(e.target.value))}
-                placeholder="Ví dụ: 1"
-              />
+                onChange={e => set('tuan_id', e.target.value === '' ? '' : Number(e.target.value))}
+              >
+                <option value="">-- Chọn tuần học --</option>
+                {tuanList.map(t => (
+                  <option key={t.so_tuan} value={t.so_tuan}>
+                    {t.ten_tuan} 
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="bd-form-group">
@@ -194,7 +220,7 @@ function BaihocLop1Modal({ mode, data, onClose, onSave }: ModalProps) {
                 type="text"
                 value={form.ten_bai_hoc ?? ''}
                 onChange={e => set('ten_bai_hoc', e.target.value)}
-                placeholder="Ví dụ: Tuần 1 - Những bài học đầu tiên"
+                placeholder="Ví dụ: ba  bà  ca  cá"
               />
             </div>
 
@@ -276,9 +302,11 @@ function ConfirmDelete({
 // ── Main Component ─────────────────────────────────────────────────────────
 export default function BaihocLop1List() {
   const [list, setList] = useState<BaihocLop1[]>([])
+  const [tuanList, setTuanList] = useState<TuanHocOption[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
+  const [filterTuanId, setFilterTuanId] = useState<string>('')
 
   // Modal
   const [showModal, setShowModal] = useState(false)
@@ -292,20 +320,25 @@ export default function BaihocLop1List() {
 
   // Phân trang
   const [page, setPage] = useState(1)
-  const pageSize = 10
+  const pageSize = 5
 
   const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
     setToast({ msg, type })
     setTimeout(() => setToast(null), 3000)
   }
 
-  // ── Fetch dữ liệu ──
+  // ── Fetch dữ liệu bài học + danh sách tuần học (so_tuan là PK) ──
   const fetchList = () => {
     setLoading(true)
     setError('')
-    fetch(`${API_BASE}/api/baihoc-lop1`)
-      .then(r => r.json())
-      .then((data: BaihocLop1[]) => setList(Array.isArray(data) ? data : []))
+    Promise.all([
+      fetch(`${API_BASE}/api/baihoc-lop1`).then(r => r.json()),
+      fetch(`${API_BASE}/api/tuan-hoc-lop-1`).then(r => r.json()).catch(() => []),
+    ])
+      .then(([baiData, tuanData]) => {
+        setList(Array.isArray(baiData) ? baiData : [])
+        setTuanList(Array.isArray(tuanData) ? tuanData : [])
+      })
       .catch(err => setError('Không thể kết nối API: ' + err.message))
       .finally(() => setLoading(false))
   }
@@ -316,78 +349,38 @@ export default function BaihocLop1List() {
 
   useEffect(() => {
     setPage(1)
-  }, [searchTerm])
+  }, [searchTerm, filterTuanId])
 
-  // ── Filter client-side theo tên tuần ──
-  const filteredList = list.filter(item =>
-    item.ten_bai_hoc?.toLowerCase().includes(searchTerm.toLowerCase())
+  const getTuanDisplay = (item: Pick<BaihocLop1, 'tuan_id' | 'ten_tuan'>) => {
+    const matched = tuanList.find(t => Number(t.so_tuan) === Number(item.tuan_id))
+    const tenTuan = item.ten_tuan || matched?.ten_tuan
+    return tenTuan ? `${tenTuan}` : `Tuần ${item.tuan_id}`
+  }
+
+  // ── Filter client-side theo tuần học (tuan_id = so_tuan) và tên bài học & sắp xếp từ lớn đến nhỏ ──
+  const filteredList = sortDescByKey(
+    list.filter(item => {
+      const matchTuan = filterTuanId === '' || Number(item.tuan_id) === Number(filterTuanId)
+      const matchSearch = item.ten_bai_hoc?.toLowerCase().includes(searchTerm.toLowerCase())
+      return matchTuan && matchSearch
+    }),
+    'id'
   )
 
   // ── Phân trang ──
-  const totalPages = Math.ceil(filteredList.length / pageSize) || 1
-  const start = (page - 1) * pageSize
+  const totalPages = Math.max(1, Math.ceil(filteredList.length / pageSize))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const start = (safePage - 1) * pageSize
   const currentData = filteredList.slice(start, start + pageSize)
-
-  const renderPageButtons = () => {
-    const buttons = []
-    const maxVisible = 5
-
-    let startPage = Math.max(1, page - Math.floor(maxVisible / 2))
-    let endPage = Math.min(totalPages, startPage + maxVisible - 1)
-
-    if (endPage - startPage + 1 < maxVisible) {
-      startPage = Math.max(1, endPage - maxVisible + 1)
-    }
-
-    if (startPage > 1) {
-      buttons.push(
-        <button
-          key={1}
-          className={`page-btn ${page === 1 ? 'active' : ''}`}
-          onClick={() => setPage(1)}
-        >
-          1
-        </button>
-      )
-      if (startPage > 2) {
-        buttons.push(<span key="start-ellipsis" className="page-ellipsis">…</span>)
-      }
-    }
-
-    for (let i = startPage; i <= endPage; i++) {
-      buttons.push(
-        <button
-          key={i}
-          className={`page-btn ${page === i ? 'active' : ''}`}
-          onClick={() => setPage(i)}
-        >
-          {i}
-        </button>
-      )
-    }
-
-    if (endPage < totalPages) {
-      if (endPage < totalPages - 1) {
-        buttons.push(<span key="end-ellipsis" className="page-ellipsis">…</span>)
-      }
-      buttons.push(
-        <button
-          key={totalPages}
-          className={`page-btn ${page === totalPages ? 'active' : ''}`}
-          onClick={() => setPage(totalPages)}
-        >
-          {totalPages}
-        </button>
-      )
-    }
-
-    return buttons
-  }
 
   // ── Handlers ──
   const handleAdd = () => {
+    const defaultTuan = filterTuanId !== ''
+      ? Number(filterTuanId)
+      : (tuanList[0]?.so_tuan ?? 1)
+    const nextThuTu = list.length > 0 ? Math.max(...list.map(x => Number(x.thu_tu) || 0)) + 1 : 1
     setModalMode('add')
-    setEditData({ thu_tu: 1, tuan_id: 1 })
+    setEditData({ thu_tu: nextThuTu, tuan_id: defaultTuan })
     setShowModal(true)
   }
 
@@ -399,7 +392,7 @@ export default function BaihocLop1List() {
 
   const handleSave = async (form: Partial<BaihocLop1>, file: File | null) => {
     if (!form.tuan_id) {
-      showToast('Vui lòng nhập bài học!', 'error')
+      showToast('Vui lòng chọn tuần học!', 'error')
       return
     }
     if (!form.ten_bai_hoc?.trim()) {
@@ -492,6 +485,20 @@ export default function BaihocLop1List() {
 
       {/* Filter / Tìm kiếm */}
       <div className="bai-doc-filters">
+        <span className="bai-doc-filter-label">Tuần học:</span>
+        <select
+          className="bai-doc-filter-select"
+          value={filterTuanId}
+          onChange={e => setFilterTuanId(e.target.value)}
+        >
+          <option value="">Tất cả tuần</option>
+          {tuanList.map(t => (
+            <option key={t.so_tuan} value={t.so_tuan}>
+              {t.ten_tuan} 
+            </option>
+          ))}
+        </select>
+
         <input
           type="text"
           placeholder="Tìm theo tên bài học..."
@@ -522,7 +529,7 @@ export default function BaihocLop1List() {
             <tr>
               <th>ID</th>
               <th>Tên bài học</th>
-              <th>Tên tuần</th>
+              <th>Tuần học (FK → so_tuan)</th>
               <th>Hình ảnh bài học</th>
               <th>Thứ tự</th>
               <th className="bd-actions-col">Thao tác</th>
@@ -566,7 +573,9 @@ export default function BaihocLop1List() {
                   <td className="bd-td-id">{item.id}</td>
                   <td className="bd-td-name">{item.ten_bai_hoc}</td>
                   <td>
-                    <span className="bd-badge bd-badge-lop">{item.tuan_id}</span>
+                    <span className="bd-badge bd-badge-lop">
+                      {getTuanDisplay(item)}
+                    </span>
                   </td>
                   <td>
                     {item.hinh_anh_bai ? (
@@ -622,31 +631,14 @@ export default function BaihocLop1List() {
         </table>
 
         {/* Phân trang */}
-        {!loading && filteredList.length > 0 && totalPages > 1 && (
-          <div className="pagination">
-            <div className="pagination-info">
-              Hiển thị {start + 1}–{Math.min(start + pageSize, filteredList.length)} / {filteredList.length} bài học
-            </div>
-            <div className="pagination-controls">
-              <button
-                className="page-btn"
-                onClick={() => setPage(p => Math.max(1, p - 1))}
-                disabled={page === 1}
-                title="Trang trước"
-              >
-                ‹
-              </button>
-              {renderPageButtons()}
-              <button
-                className="page-btn"
-                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                disabled={page === totalPages}
-                title="Trang sau"
-              >
-                ›
-              </button>
-            </div>
-          </div>
+        {!loading && filteredList.length > 0 && (
+          <PaginationBar
+            page={safePage}
+            totalItems={filteredList.length}
+            pageSize={pageSize}
+            unitLabel="bài học"
+            onPageChange={setPage}
+          />
         )}
       </div>
 
@@ -655,6 +647,7 @@ export default function BaihocLop1List() {
         <BaihocLop1Modal
           mode={modalMode}
           data={editData}
+          tuanList={tuanList}
           onClose={() => setShowModal(false)}
           onSave={handleSave}
         />
@@ -664,6 +657,7 @@ export default function BaihocLop1List() {
       {detailItem && (
         <BaihocLop1DetailModal
           data={detailItem}
+          tuanLabel={getTuanDisplay(detailItem)}
           onClose={() => setDetailItem(null)}
         />
       )}

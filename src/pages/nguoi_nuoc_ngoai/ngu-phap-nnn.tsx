@@ -1,7 +1,8 @@
 // ============================================================================
 // ngu-phap-nnn.tsx – Quản lý ngữ pháp khu vực Người nước ngoài
 // ============================================================================
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
+import PaginationBar, { sortDescByKey } from '../../components/PaginationBar'
 
 export interface NguPhapNNN {
   id: number
@@ -86,14 +87,28 @@ export default function NguPhapNNN() {
     trang_thai: 'active',
   })
 
-  const filtered = list.filter(g => {
-    const matchSearch =
-      g.tieu_de.toLowerCase().includes(search.toLowerCase()) ||
-      g.quy_tac.toLowerCase().includes(search.toLowerCase()) ||
-      g.vi_du.toLowerCase().includes(search.toLowerCase())
-    const matchCap = filter === 'all' || g.cap_do === filter
-    return matchSearch && matchCap
-  })
+  const [page, setPage] = useState(1)
+  const pageSize = 5
+
+  useEffect(() => {
+    setPage(1)
+  }, [search, filter])
+
+  const filtered = sortDescByKey(
+    list.filter(g => {
+      const matchSearch =
+        g.tieu_de.toLowerCase().includes(search.toLowerCase()) ||
+        g.quy_tac.toLowerCase().includes(search.toLowerCase()) ||
+        g.vi_du.toLowerCase().includes(search.toLowerCase())
+      const matchCap = filter === 'all' || g.cap_do === filter
+      return matchSearch && matchCap
+    }),
+    'id'
+  )
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const pageData = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   // Thêm mới
   const handleOpenAdd = () => {
@@ -239,7 +254,7 @@ export default function NguPhapNNN() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map(g => (
+              {pageData.map(g => (
                 <tr key={g.id} style={{ opacity: g.trang_thai === 'inactive' ? 0.6 : 1 }}>
                   <td style={{ color: 'var(--text-muted)', fontSize: '12px' }}>#{g.id}</td>
                   <td style={{ fontWeight: 700, color: 'var(--primary)' }}>{g.tieu_de}</td>
@@ -306,6 +321,13 @@ export default function NguPhapNNN() {
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={safePage}
+          totalItems={filtered.length}
+          pageSize={pageSize}
+          unitLabel="điểm ngữ pháp"
+          onPageChange={setPage}
+        />
       </div>
 
       {/* ── Modal Thêm ngữ pháp ── */}

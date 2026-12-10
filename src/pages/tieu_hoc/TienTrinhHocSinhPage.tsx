@@ -36,7 +36,7 @@ export default function TienTrinhHocSinhPage() {
       tableName="tien_trinh_hoc_sinh"
       title="Tiến trình Học tập Học sinh Tiểu học"
       icon="📈"
-      description="Theo dõi tiến độ đọc âm/từ/câu, đọc đoạn văn và luyện viết của học sinh (Bảng tien_trinh_hoc_sinh)"
+      description="Theo dõi tiến độ đọc âm/từ/câu, đọc đoạn văn và luyện viết của học sinh"
       primaryKey="id"
       filters={[
         { key: 'lop_id', label: 'Khối lớp', fk: LOP_FK },

@@ -18,7 +18,7 @@ export default function NguoiDungVaiTroPage() {
       tableName="nguoi_dung_vai_tro"
       title="Phân quyền Người dùng – Vai trò"
       icon="🔐"
-      description="Quản lý liên kết tài khoản người dùng với vai trò trong hệ thống (Bảng nguoi_dung_vai_tro)"
+      description="Quản lý liên kết tài khoản người dùng với vai trò trong hệ thống"
       primaryKey="id"
       filters={[
         { key: 'vai_tro_id', label: 'Vai trò', fk: ROLE_FK },

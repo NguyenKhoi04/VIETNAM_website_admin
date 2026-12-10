@@ -5,6 +5,37 @@ const cors = require('cors');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
+
+// ============================================================
+// BẢO MẬT MẬT KHẨU – mã hoá một chiều bằng scrypt (crypto có sẵn của Node)
+// Định dạng lưu: scrypt$<salt base64>$<hash base64>
+// ============================================================
+const HASH_PREFIX = 'scrypt$';
+
+function isHashedPassword(value) {
+  return typeof value === 'string' && value.startsWith(HASH_PREFIX) && value.split('$').length === 3;
+}
+
+function hashPassword(plain) {
+  if (plain === undefined || plain === null || String(plain) === '') return plain;
+  if (isHashedPassword(plain)) return plain; // đã mã hoá rồi → không mã hoá lại
+  const salt = crypto.randomBytes(16);
+  const hash = crypto.scryptSync(String(plain), salt, 32);
+  return `${HASH_PREFIX}${salt.toString('base64')}$${hash.toString('base64')}`;
+}
+
+function verifyPassword(plain, stored) {
+  if (!stored || plain === undefined || plain === null) return false;
+  if (!isHashedPassword(stored)) {
+    // Dữ liệu cũ còn lưu dạng thường
+    return String(plain) === String(stored);
+  }
+  const [, saltB64, hashB64] = stored.split('$');
+  const expected = Buffer.from(hashB64, 'base64');
+  const actual = crypto.scryptSync(String(plain), Buffer.from(saltB64, 'base64'), expected.length);
+  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+}
 
 const app = express();
 app.use(cors());
@@ -31,7 +62,41 @@ db.getConnection((err, conn) => {
   }
   console.log('Đã kết nối MySQL thành công!');
   conn.release();
+  migratePlainPasswords();
 });
+
+// Tự động mã hoá các mật khẩu cũ đang lưu dạng thường trong bảng nguoi_dung
+function migratePlainPasswords() {
+  // Đảm bảo cột đủ dài để chứa chuỗi hash
+  db.query(
+    `SELECT CHARACTER_MAXIMUM_LENGTH AS len FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'nguoi_dung' AND COLUMN_NAME = 'mat_khau'`,
+    (errLen, lenRows) => {
+      if (errLen) return console.error('Lỗi kiểm tra cột mật khẩu:', errLen.message);
+      const len = lenRows?.[0]?.len;
+      const doMigrate = () => {
+        db.query(
+          `SELECT id_nguoi_dung, mat_khau FROM nguoi_dung WHERE mat_khau IS NOT NULL AND mat_khau <> '' AND mat_khau NOT LIKE 'scrypt$%'`,
+          (err, rows) => {
+            if (err) return console.error('Lỗi đọc mật khẩu cũ:', err.message);
+            rows.forEach((r) => {
+              db.query('UPDATE nguoi_dung SET mat_khau = ? WHERE id_nguoi_dung = ?', [hashPassword(r.mat_khau), r.id_nguoi_dung]);
+            });
+            if (rows.length) console.log(`Đã mã hoá ${rows.length} mật khẩu cũ.`);
+          }
+        );
+      };
+      if (len && len < 255) {
+        db.query('ALTER TABLE nguoi_dung MODIFY mat_khau VARCHAR(255)', (errAlter) => {
+          if (errAlter) return console.error('Không thể mở rộng cột mat_khau:', errAlter.message);
+          doMigrate();
+        });
+      } else {
+        doMigrate();
+      }
+    }
+  );
+}
 
 // 3. API kiểm tra server hoạt động
 app.get('/api/status', (req, res) => {
@@ -43,15 +108,21 @@ app.post('/api/login', (req, res) => {
   const ten_dangnhap = req.body.ten_dangnhap || req.body.username;
   const mat_khau = req.body.mat_khau || req.body.password;
 
-  const sql = 'SELECT * FROM nguoi_dung WHERE ten_dangnhap = ? AND mat_khau = ?';
+  const sql = 'SELECT * FROM nguoi_dung WHERE ten_dangnhap = ?';
 
-  db.query(sql, [ten_dangnhap, mat_khau], (err, results) => {
+  db.query(sql, [ten_dangnhap], (err, rows) => {
     if (err) {
       console.error('Lỗi SQL chi tiết:', err);
-      return res.status(500).json({ message: err.message || 'Lỗi truy vấn server' });
+      return res.status(500).json({ message: 'Lỗi truy vấn server' });
     }
 
+    const results = rows.filter((u) => verifyPassword(mat_khau, u.mat_khau));
+
     if (results.length > 0) {
+      // Nâng cấp mật khẩu cũ (dạng thường) sang dạng mã hoá
+      if (!isHashedPassword(results[0].mat_khau)) {
+        db.query('UPDATE nguoi_dung SET mat_khau = ? WHERE id_nguoi_dung = ?', [hashPassword(mat_khau), results[0].id_nguoi_dung]);
+      }
       if (results[0].trang_thai === 0) {
         return res.status(403).json({ message: 'Tài khoản này hiện đang bị khóa!' });
       }
@@ -123,8 +194,8 @@ app.post('/api/users', (req, res) => {
     : `INSERT INTO nguoi_dung (ten_dangnhap, email, mat_khau, ho_ten, trang_thai, ngay_tao, ngay_cap_nhat) VALUES (?, ?, ?, ?, ?, ?, ?)`;
 
   const userParams = id_nguoi_dung
-    ? [id_nguoi_dung, ten_dangnhap, email, mat_khau, ho_ten, trang_thai, createdDate, updatedDate]
-    : [ten_dangnhap, email, mat_khau, ho_ten, trang_thai, createdDate, updatedDate];
+    ? [id_nguoi_dung, ten_dangnhap, email, hashPassword(mat_khau), ho_ten, trang_thai, createdDate, updatedDate]
+    : [ten_dangnhap, email, hashPassword(mat_khau), ho_ten, trang_thai, createdDate, updatedDate];
 
   db.query(sqlInsertUser, userParams, (err, userResult) => {
     if (err) {
@@ -182,7 +253,7 @@ app.put('/api/users/:id', (req, res) => {
       UPDATE nguoi_dung 
       SET ten_dangnhap = ?, email = ?, mat_khau = ?, ho_ten = ?, trang_thai = ?, ngay_cap_nhat = ?
     `;
-    updateParams.splice(2, 0, mat_khau);
+    updateParams.splice(2, 0, hashPassword(mat_khau));
   }
 
   sqlUpdateUser += ` WHERE id_nguoi_dung = ?`;
@@ -249,7 +320,7 @@ app.delete('/api/users/:id', (req, res) => {
 
 // 5. API lấy danh sách vai trò (CRUD /api/roles)
 app.get('/api/roles', (req, res) => {
-  const sql = 'SELECT id, ma, ten_vn, ten_en, icon FROM vai_tro ORDER BY id ASC';
+  const sql = 'SELECT id, ma, ten_vn, ten_en, icon FROM vai_tro ORDER BY id DESC';
   db.query(sql, (err, results) => {
     if (err) {
       return res.status(500).json({ error: err.message });
@@ -394,7 +465,7 @@ app.get('/api/bai-doc', (req, res) => {
   let sql = 'SELECT * FROM bai_doc';
   const params = [];
   if (lop_id) { sql += ' WHERE lop_id = ?'; params.push(lop_id); }
-  sql += ' ORDER BY lop_id, thu_tu ASC';
+  sql += ' ORDER BY id DESC';
   db.query(sql, params, (err, results) => {
     if (err) return res.status(500).json({ error: err.message });
     res.json(results);
@@ -441,7 +512,7 @@ app.get('/api/doan-van', (req, res) => {
   let sql = 'SELECT * FROM doan_van';
   const params = [];
   if (bai_doc_id) { sql += ' WHERE bai_doc_id = ?'; params.push(bai_doc_id); }
-  sql += ' ORDER BY so_doan ASC';
+  sql += ' ORDER BY id DESC';
   db.query(sql, params, (err, results) => {
     if (err) return res.status(500).json({ error: err.message });
     res.json(results);
@@ -488,6 +559,7 @@ app.get('/api/am-thanh-bai-doc', (req, res) => {
   const params = [];
   if (bai_doc_id) { sql += ' AND bai_doc_id = ?'; params.push(bai_doc_id); }
   if (loai)       { sql += ' AND loai = ?';        params.push(loai); }
+  sql += ' ORDER BY id DESC';
   db.query(sql, params, (err, results) => {
     if (err) return res.status(500).json({ error: err.message });
     res.json(results);
@@ -533,7 +605,7 @@ app.get('/api/tu-kho', (req, res) => {
   let sql = 'SELECT * FROM tu_kho';
   const params = [];
   if (bai_doc_id) { sql += ' WHERE bai_doc_id = ?'; params.push(bai_doc_id); }
-  sql += ' ORDER BY thu_tu ASC';
+  sql += ' ORDER BY id DESC';
   db.query(sql, params, (err, results) => {
     if (err) return res.status(500).json({ error: err.message });
     res.json(results);
@@ -579,7 +651,7 @@ app.get('/api/cau-hoi-bai-doc', (req, res) => {
   let sql = 'SELECT * FROM cau_hoi_bai_doc';
   const params = [];
   if (bai_doc_id) { sql += ' WHERE bai_doc_id = ?'; params.push(bai_doc_id); }
-  sql += ' ORDER BY so_cau ASC';
+  sql += ' ORDER BY id DESC';
   db.query(sql, params, (err, results) => {
     if (err) return res.status(500).json({ error: err.message });
     res.json(results);
@@ -642,20 +714,20 @@ const storage = multer.diskStorage({
   }
 });
 const upload = multer({ storage });
-//Bảng tuần học lớp 1
+// Bảng tuần học lớp 1 (so_tuan là PRIMARY KEY)
 // ── GET Danh sách ──────────────────────────────────────────────────────────
 app.get('/api/tuan-hoc-lop-1', (req, res) => {
-  const sql = 'SELECT id, ten_tuan, thu_tu, so_tuan, hinh_anh FROM tuan_hoc_lop1 ORDER BY thu_tu ASC';
+  const sql = 'SELECT id, so_tuan, ten_tuan, thu_tu, hinh_anh FROM tuan_hoc_lop1 ORDER BY so_tuan DESC';
   db.query(sql, (err, results) => {
     if (err) return res.status(500).json({ error: err.message });
     res.json(results);
   });
 });
 
-// ── GET Chi tiết ───────────────────────────────────────────────────────────
-app.get('/api/tuan-hoc-lop-1/:id', (req, res) => {
-  const sql = 'SELECT id, ten_tuan, thu_tu, so_tuan, hinh_anh FROM tuan_hoc_lop1 WHERE id = ?';
-  db.query(sql, [req.params.id], (err, results) => {
+// ── GET Chi tiết theo khoá chính so_tuan ───────────────────────────────────
+app.get('/api/tuan-hoc-lop-1/:so_tuan', (req, res) => {
+  const sql = 'SELECT id, so_tuan, ten_tuan, thu_tu, hinh_anh FROM tuan_hoc_lop1 WHERE so_tuan = ?';
+  db.query(sql, [req.params.so_tuan], (err, results) => {
     if (err) return res.status(500).json({ error: err.message });
     if (results.length === 0) return res.status(404).json({ message: 'Không tìm thấy tuần học' });
     res.json(results[0]);
@@ -664,54 +736,115 @@ app.get('/api/tuan-hoc-lop-1/:id', (req, res) => {
 
 // ── POST Thêm mới (hỗ trợ cả JSON lẫn Upload file) ─────────────────────────
 app.post('/api/tuan-hoc-lop-1', upload.single('hinh_anh'), (req, res) => {
-  const { so_tuan, ten_tuan, thu_tu } = req.body;
-  
-  // Nếu có upload file mới thì lấy đường dẫn /uploads/..., ngược lại lấy URL chuỗi từ body (nếu có)
+  const { id, so_tuan, ten_tuan, thu_tu } = req.body;
   const hinh_anh = req.file ? `/uploads/${req.file.filename}` : (req.body.hinh_anh || null);
 
-  const sql = `INSERT INTO tuan_hoc_lop1 (so_tuan, ten_tuan, hinh_anh, thu_tu) VALUES (?, ?, ?, ?)`;
-  db.query(sql, [Number(so_tuan), ten_tuan, hinh_anh, Number(thu_tu) || 1], (err, result) => {
-    if (err) return res.status(500).json({ error: err.message });
-    res.status(201).json({ message: 'Thêm tuần học thành công!', id: result.insertId, hinh_anh });
+  // Cột `id` trong DB đang là INT UNSIGNED NOT NULL (không còn AUTO_INCREMENT),
+  // nên tự động gán MAX(id) + 1 nếu client không truyền `id`
+  db.query('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM tuan_hoc_lop1', (errMax, maxRows) => {
+    if (errMax) return res.status(500).json({ error: errMax.message });
+    const rowId = id !== undefined && id !== null && id !== '' ? Number(id) : maxRows[0].nextId;
+    const soTuanNum = Number(so_tuan);
+
+    const sql = soTuanNum > 0
+      ? `INSERT INTO tuan_hoc_lop1 (id, so_tuan, ten_tuan, hinh_anh, thu_tu) VALUES (?, ?, ?, ?, ?)`
+      : `INSERT INTO tuan_hoc_lop1 (id, ten_tuan, hinh_anh, thu_tu) VALUES (?, ?, ?, ?)`;
+    const params = soTuanNum > 0
+      ? [rowId, soTuanNum, ten_tuan, hinh_anh, Number(thu_tu) || 1]
+      : [rowId, ten_tuan, hinh_anh, Number(thu_tu) || 1];
+
+    db.query(sql, params, (err, result) => {
+      if (err) {
+        if (err.code === 'ER_DUP_ENTRY') {
+          return res.status(400).json({ error: `Số tuần ${soTuanNum} đã tồn tại! Vui lòng chọn số tuần khác.` });
+        }
+        return res.status(500).json({ error: err.message });
+      }
+      res.status(201).json({
+        message: 'Thêm tuần học thành công!',
+        so_tuan: soTuanNum || result.insertId,
+        id: rowId,
+        hinh_anh,
+      });
+    });
   });
 });
 
-// ── PUT Cập nhật ───────────────────────────────────────────────────────────
-app.put('/api/tuan-hoc-lop-1/:id', upload.single('hinh_anh'), (req, res) => {
-  const { so_tuan, ten_tuan, thu_tu } = req.body;
+// ── PUT Cập nhật theo khoá chính so_tuan ───────────────────────────────────
+app.put('/api/tuan-hoc-lop-1/:so_tuan', upload.single('hinh_anh'), (req, res) => {
+  const oldSoTuan = Number(req.params.so_tuan);
+  const newSoTuan = req.body.so_tuan !== undefined && req.body.so_tuan !== '' ? Number(req.body.so_tuan) : oldSoTuan;
+  const { ten_tuan, thu_tu } = req.body;
+  const isChangingPk = newSoTuan !== oldSoTuan;
 
-  // Nếu người dùng chọn ảnh mới -> lưu đường dẫn file mới. Nếu không chọn -> giữ nguyên ảnh cũ được gửi lên
   let sql, params;
   if (req.file) {
     const hinh_anh = `/uploads/${req.file.filename}`;
-    sql = `UPDATE tuan_hoc_lop1 SET so_tuan=?, ten_tuan=?, hinh_anh=?, thu_tu=? WHERE id = ?`;
-    params = [Number(so_tuan), ten_tuan, hinh_anh, Number(thu_tu) || 1, req.params.id];
+    if (isChangingPk) {
+      sql = `UPDATE tuan_hoc_lop1 SET so_tuan=?, ten_tuan=?, hinh_anh=?, thu_tu=? WHERE so_tuan = ?`;
+      params = [newSoTuan, ten_tuan, hinh_anh, Number(thu_tu) || 1, oldSoTuan];
+    } else {
+      sql = `UPDATE tuan_hoc_lop1 SET ten_tuan=?, hinh_anh=?, thu_tu=? WHERE so_tuan = ?`;
+      params = [ten_tuan, hinh_anh, Number(thu_tu) || 1, oldSoTuan];
+    }
   } else {
-    // Không có file mới, chỉ update các trường text (và hinh_anh cũ nếu có gửi)
-    sql = `UPDATE tuan_hoc_lop1 SET so_tuan=?, ten_tuan=?, hinh_anh=COALESCE(?, hinh_anh), thu_tu=? WHERE id = ?`;
-    params = [Number(so_tuan), ten_tuan, req.body.hinh_anh || null, Number(thu_tu) || 1, req.params.id];
+    if (isChangingPk) {
+      sql = `UPDATE tuan_hoc_lop1 SET so_tuan=?, ten_tuan=?, hinh_anh=COALESCE(?, hinh_anh), thu_tu=? WHERE so_tuan = ?`;
+      params = [newSoTuan, ten_tuan, req.body.hinh_anh || null, Number(thu_tu) || 1, oldSoTuan];
+    } else {
+      sql = `UPDATE tuan_hoc_lop1 SET ten_tuan=?, hinh_anh=COALESCE(?, hinh_anh), thu_tu=? WHERE so_tuan = ?`;
+      params = [ten_tuan, req.body.hinh_anh || null, Number(thu_tu) || 1, oldSoTuan];
+    }
   }
 
   db.query(sql, params, (err) => {
-    if (err) return res.status(500).json({ error: err.message });
+    if (err) {
+      if (err.code === 'ER_ROW_IS_REFERENCED_2') {
+        return res.status(400).json({
+          error: 'Không thể đổi Số tuần vì đã có bài học đang liên kết với tuần này!',
+        });
+      }
+      if (err.code === 'ER_DUP_ENTRY') {
+        return res.status(400).json({ error: `Số tuần ${newSoTuan} đã tồn tại!` });
+      }
+      return res.status(500).json({ error: err.message });
+    }
     res.json({ message: 'Cập nhật tuần học thành công!' });
   });
 });
 
-// ── DELETE Xóa ─────────────────────────────────────────────────────────────
-app.delete('/api/tuan-hoc-lop-1/:id', (req, res) => {
-  db.query('DELETE FROM tuan_hoc_lop1 WHERE id = ?', [req.params.id], (err) => {
-    if (err) return res.status(500).json({ error: err.message });
+// ── DELETE Xóa theo khoá chính so_tuan ─────────────────────────────────────
+app.delete('/api/tuan-hoc-lop-1/:so_tuan', (req, res) => {
+  db.query('DELETE FROM tuan_hoc_lop1 WHERE so_tuan = ?', [req.params.so_tuan], (err) => {
+    if (err) {
+      if (err.code === 'ER_ROW_IS_REFERENCED_2') {
+        return res.status(400).json({
+          error: 'Không thể xoá tuần học này vì đang có bài học thuộc tuần này! Vui lòng xoá hoặc chuyển bài học sang tuần khác trước.',
+        });
+      }
+      return res.status(500).json({ error: err.message });
+    }
     res.json({ message: 'Xóa tuần học thành công!' });
   });
 });
 
-// Cũng giống tuần học lớp 1  h file bai hoc lớp 1
+// Bảng bài học lớp 1 phần 1 (tuan_id là FOREIGN KEY tham chiếu tuan_hoc_lop1.so_tuan)
 
-// ── GET Danh sách ──────────────────────────────────────────────────────────
+// ── GET Danh sách (JOIN tuan_hoc_lop1 qua tuan_id = so_tuan) ───────────────
 app.get('/api/baihoc-lop1', (req, res) => {
-  const sql = 'SELECT id, tuan_id,ten_bai_hoc,hinh_anh_bai,thu_tu FROM bai_hoc_lop1_phan1 ORDER BY thu_tu ASC';
-  db.query(sql, (err, results) => {
+  const { tuan_id } = req.query;
+  let sql = `
+    SELECT b.id, b.tuan_id, t.so_tuan, t.ten_tuan, b.ten_bai_hoc, b.hinh_anh_bai, b.thu_tu
+    FROM bai_hoc_lop1_phan1 b
+    LEFT JOIN tuan_hoc_lop1 t ON b.tuan_id = t.so_tuan
+  `;
+  const params = [];
+  if (tuan_id !== undefined && tuan_id !== '') {
+    sql += ' WHERE b.tuan_id = ?';
+    params.push(Number(tuan_id));
+  }
+  sql += ' ORDER BY b.id DESC';
+  db.query(sql, params, (err, results) => {
     if (err) return res.status(500).json({ error: err.message });
     res.json(results);
   });
@@ -719,10 +852,15 @@ app.get('/api/baihoc-lop1', (req, res) => {
 
 // ── GET Chi tiết ───────────────────────────────────────────────────────────
 app.get('/api/baihoc-lop1/:id', (req, res) => {
-  const sql = 'SELECT id, tuan_id,ten_bai_hoc,hinh_anh_bai,thu_tu FROM bai_hoc_lop1_phan1 WHERE id = ?';
+  const sql = `
+    SELECT b.id, b.tuan_id, t.so_tuan, t.ten_tuan, b.ten_bai_hoc, b.hinh_anh_bai, b.thu_tu
+    FROM bai_hoc_lop1_phan1 b
+    LEFT JOIN tuan_hoc_lop1 t ON b.tuan_id = t.so_tuan
+    WHERE b.id = ?
+  `;
   db.query(sql, [req.params.id], (err, results) => {
     if (err) return res.status(500).json({ error: err.message });
-    if (results.length === 0) return res.status(404).json({ message: 'Không tìm thấy tuần học' });
+    if (results.length === 0) return res.status(404).json({ message: 'Không tìm thấy bài học' });
     res.json(results[0]);
   });
 });
@@ -730,14 +868,17 @@ app.get('/api/baihoc-lop1/:id', (req, res) => {
 // ── POST Thêm mới (hỗ trợ cả JSON lẫn Upload file) ─────────────────────────
 app.post('/api/baihoc-lop1', upload.single('hinh_anh_bai'), (req, res) => {
   const { tuan_id, ten_bai_hoc, thu_tu } = req.body;
-  
-  // Nếu có upload file mới thì lấy đường dẫn /uploads/..., ngược lại lấy URL chuỗi từ body (nếu có)
   const hinh_anh_bai = req.file ? `/uploads/${req.file.filename}` : (req.body.hinh_anh_bai || null);
 
   const sql = `INSERT INTO bai_hoc_lop1_phan1 (tuan_id, ten_bai_hoc, hinh_anh_bai, thu_tu) VALUES (?, ?, ?, ?)`;
   db.query(sql, [Number(tuan_id), ten_bai_hoc, hinh_anh_bai, Number(thu_tu) || 1], (err, result) => {
-    if (err) return res.status(500).json({ error: err.message });
-    res.status(201).json({ message: 'Thêm tuần học thành công!', id: result.insertId, hinh_anh_bai });
+    if (err) {
+      if (err.code === 'ER_NO_REFERENCED_ROW_2') {
+        return res.status(400).json({ error: `Tuần học (so_tuan = ${tuan_id}) không tồn tại trong bảng tuần học!` });
+      }
+      return res.status(500).json({ error: err.message });
+    }
+    res.status(201).json({ message: 'Thêm bài học thành công!', id: result.insertId, hinh_anh_bai });
   });
 });
 
@@ -745,29 +886,39 @@ app.post('/api/baihoc-lop1', upload.single('hinh_anh_bai'), (req, res) => {
 app.put('/api/baihoc-lop1/:id', upload.single('hinh_anh_bai'), (req, res) => {
   const { tuan_id, ten_bai_hoc, thu_tu } = req.body;
 
-  // Nếu người dùng chọn ảnh mới -> lưu đường dẫn file mới. Nếu không chọn -> giữ nguyên ảnh cũ được gửi lên
   let sql, params;
   if (req.file) {
     const hinh_anh_bai = `/uploads/${req.file.filename}`;
     sql = `UPDATE bai_hoc_lop1_phan1 SET tuan_id=?, ten_bai_hoc=?, hinh_anh_bai=?, thu_tu=? WHERE id = ?`;
     params = [Number(tuan_id), ten_bai_hoc, hinh_anh_bai, Number(thu_tu) || 1, req.params.id];
   } else {
-    // Không có file mới, chỉ update các trường text (và hinh_anh cũ nếu có gửi)
     sql = `UPDATE bai_hoc_lop1_phan1 SET tuan_id=?, ten_bai_hoc=?, hinh_anh_bai=COALESCE(?, hinh_anh_bai), thu_tu=? WHERE id = ?`;
     params = [Number(tuan_id), ten_bai_hoc, req.body.hinh_anh_bai || null, Number(thu_tu) || 1, req.params.id];
   }
 
   db.query(sql, params, (err) => {
-    if (err) return res.status(500).json({ error: err.message });
-    res.json({ message: 'Cập nhật tuần học thành công!' });
+    if (err) {
+      if (err.code === 'ER_NO_REFERENCED_ROW_2') {
+        return res.status(400).json({ error: `Tuần học (so_tuan = ${tuan_id}) không tồn tại trong bảng tuần học!` });
+      }
+      return res.status(500).json({ error: err.message });
+    }
+    res.json({ message: 'Cập nhật bài học thành công!' });
   });
 });
 
 // ── DELETE Xóa ─────────────────────────────────────────────────────────────
 app.delete('/api/baihoc-lop1/:id', (req, res) => {
   db.query('DELETE FROM bai_hoc_lop1_phan1 WHERE id = ?', [req.params.id], (err) => {
-    if (err) return res.status(500).json({ error: err.message });
-    res.json({ message: 'Xóa tuần học thành công!' });
+    if (err) {
+      if (err.code === 'ER_ROW_IS_REFERENCED_2') {
+        return res.status(400).json({
+          error: 'Không thể xoá bài học này vì đang có dữ liệu chữ/âm/vần hoặc tiến trình học sinh liên kết!',
+        });
+      }
+      return res.status(500).json({ error: err.message });
+    }
+    res.json({ message: 'Xóa bài học thành công!' });
   });
 });
 
@@ -795,7 +946,7 @@ app.get('/api/chu-am-van', (req, res) => {
     FROM chu_am_van c
     LEFT JOIN bai_hoc_lop1_phan1 b ON c.bai_hoc_id = b.id
     LEFT JOIN am_thanh_chu_am a ON c.id = a.chu_am_id
-    ORDER BY c.thu_tu ASC, a.thu_tu ASC
+    ORDER BY c.id DESC, a.id DESC
   `;
   db.query(sql, (err, results) => {
     if (err) return res.status(500).json({ error: err.message });
@@ -897,7 +1048,7 @@ app.get('/api/bai-hoc-nn', (req, res) => {
   if (conditions.length > 0) {
     sql += ' WHERE ' + conditions.join(' AND ');
   }
-  sql += ' ORDER BY thu_tu ASC, id ASC';
+  sql += ' ORDER BY id DESC';
 
   db.query(sql, params, (err, results) => {
     if (err) return res.status(500).json({ error: err.message });
@@ -1045,7 +1196,7 @@ app.get('/api/phan-bai-nn', (req, res) => {
     sql += ' WHERE p.bai_hoc_id = ?';
     params.push(bai_hoc_id);
   }
-  sql += ' ORDER BY p.bai_hoc_id ASC, p.so_phan ASC, p.id ASC';
+  sql += ' ORDER BY p.id DESC';
 
   db.query(sql, params, (err, results) => {
     if (err) return res.status(500).json({ error: err.message });
@@ -1111,7 +1262,7 @@ app.delete('/api/phan-bai-nn/:id', (req, res) => {
 
 // 3. KY_NANG (Danh sách kỹ năng)
 app.get('/api/ky-nang-nn', (req, res) => {
-  db.query('SELECT * FROM ky_nang ORDER BY id_ky_nang ASC', (err, results) => {
+  db.query('SELECT * FROM ky_nang ORDER BY id_ky_nang DESC', (err, results) => {
     if (err) return res.status(500).json({ error: err.message });
     res.json(results);
   });
@@ -1140,7 +1291,7 @@ app.get('/api/bai-tap-ky-nang', (req, res) => {
   if (conditions.length > 0) {
     sql += ' WHERE ' + conditions.join(' AND ');
   }
-  sql += ' ORDER BY b.thu_tu ASC, b.id ASC';
+  sql += ' ORDER BY b.id DESC';
 
   db.query(sql, params, (err, results) => {
     if (err) return res.status(500).json({ error: err.message });
@@ -1229,7 +1380,7 @@ app.get('/api/tu-vung', (req, res) => {
     sql += ' WHERE bai_hoc_id = ?';
     params.push(bai_hoc_id);
   }
-  sql += ' ORDER BY thu_tu ASC, id ASC';
+  sql += ' ORDER BY id DESC';
 
   db.query(sql, params, (err, results) => {
     if (err) return res.status(500).json({ error: err.message });
@@ -1332,7 +1483,7 @@ app.get('/api/cau-hoi-nn', (req, res) => {
   if (conditions.length > 0) {
     sql += ' WHERE ' + conditions.join(' AND ');
   }
-  sql += ' ORDER BY thu_tu ASC, id ASC';
+  sql += ' ORDER BY id DESC';
 
   db.query(sql, params, (err, results) => {
     if (err) return res.status(500).json({ error: err.message });
@@ -1581,12 +1732,12 @@ const SQL_TABLES_CONFIG = {
   am_thanh_bai_doc: {
     pk: 'id',
     cols: ['bai_doc_id', 'doan_id', 'loai', 'ma_key', 'duong_dan'],
-    orderBy: 'id ASC',
+    orderBy: 'id DESC',
   },
   am_thanh_chu_am: {
     pk: 'id',
     cols: ['chu_am_id', 'loai_am', 'ma_key', 'duong_dan', 'thu_tu'],
-    orderBy: 'thu_tu ASC, id ASC',
+    orderBy: 'id DESC',
   },
   am_thanh_tts: {
     pk: 'id',
@@ -1597,49 +1748,49 @@ const SQL_TABLES_CONFIG = {
   bai_chinh_ta_hs: {
     pk: 'id',
     cols: ['lop_id', 'tuan_so', 'tieu_de', 'de_bai_goc', 'file_audio_mau', 'huong_dan', 'thu_tu'],
-    orderBy: 'lop_id ASC, thu_tu ASC, id ASC',
+    orderBy: 'id DESC',
   },
   bai_doc: {
     pk: 'id',
     cols: ['lop_id', 'chu_de_id', 'tuan_so', 'bai_so', 'ten_bai', 'hinh_anh_bai', 'tac_gia', 'noi_dung_day_du', 'thu_tu'],
-    orderBy: 'lop_id ASC, thu_tu ASC, id ASC',
+    orderBy: 'id DESC',
   },
   bai_hoc_lop1_phan1: {
     pk: 'id',
     cols: ['tuan_id', 'ten_bai_hoc', 'hinh_anh_bai', 'thu_tu'],
-    orderBy: 'thu_tu ASC, id ASC',
+    orderBy: 'id DESC',
   },
   bai_hoc_nn: {
     pk: 'id',
     cols: ['loai_phan', 'ma_bai', 'bo_bai', 'so_bai', 'ten_bai_vn', 'ten_bai_en', 'mo_ta_vn', 'mo_ta_en', 'cap_do', 'thu_tu', 'trang_thai', 'roadmap_x', 'roadmap_y'],
-    orderBy: 'loai_phan ASC, thu_tu ASC, id ASC',
+    orderBy: 'id DESC',
   },
   bai_luyen_viet: {
     pk: 'id',
     cols: ['lop_id', 'tuan_so', 'ten_bai', 'mo_ta', 'thu_tu'],
-    orderBy: 'lop_id ASC, thu_tu ASC, id ASC',
+    orderBy: 'id DESC',
   },
   bai_tap_ky_nang: {
     pk: 'id',
     cols: ['bai_hoc_id', 'ky_nang_id', 'tu_tv', 'goi_y', 'am_thanh', 'hinh_anh', 'thu_tu'],
-    orderBy: 'bai_hoc_id ASC, ky_nang_id ASC, thu_tu ASC, id ASC',
+    orderBy: 'id DESC',
   },
   baihoc_chude_phan3: {
     pk: 'id',
     cols: ['bai_hoc_id', 'loai_phan', 'ky_nang_id', 'tieu_de_vn', 'tieu_de_en', 'noi_dung_chinh', 'noi_dung_phu', 'bai_kiem_tra', 'am_thanh_mau', 'thu_tu', 'trang_thai'],
     json: ['noi_dung_chinh', 'noi_dung_phu', 'bai_kiem_tra'],
-    orderBy: 'bai_hoc_id ASC, thu_tu ASC, id ASC',
+    orderBy: 'id DESC',
   },
   baihoc_phatam_phan2: {
     pk: 'id',
     cols: ['bai_hoc_id', 'loai_phan', 'ky_nang_id', 'tieu_de_vn', 'tieu_de_en', 'noi_dung_chinh', 'noi_dung_phu', 'bai_kiem_tra', 'am_thanh_mau', 'thu_tu', 'trang_thai'],
     json: ['noi_dung_chinh', 'noi_dung_phu', 'bai_kiem_tra'],
-    orderBy: 'bai_hoc_id ASC, thu_tu ASC, id ASC',
+    orderBy: 'id DESC',
   },
   cau_hoi_bai_doc: {
     pk: 'id',
     cols: ['bai_doc_id', 'so_cau', 'noi_dung_cau', 'dap_an', 'am_thanh_cau', 'am_thanh_dap', 'ma_key_cau', 'ma_key_dap'],
-    orderBy: 'bai_doc_id ASC, so_cau ASC, id ASC',
+    orderBy: 'id DESC',
   },
   cau_hoi_nn: {
     pk: 'id',
@@ -1647,32 +1798,32 @@ const SQL_TABLES_CONFIG = {
     json: ['du_lieu_phuong_an'],
     notNullJson: ['du_lieu_phuong_an'],
     autoTs: ['created_at'],
-    orderBy: 'bai_hoc_id ASC, thu_tu ASC, id ASC',
+    orderBy: 'id DESC',
   },
   chu_am_van: {
     pk: 'id',
     cols: ['bai_hoc_id', 'noi_dung', 'cach_doc', 'cach_doc_danh_van', 'kieu_hien_thi', 'hinh_minh_hoa', 'la_chu_cai', 'thanh_dieu', 'thu_tu'],
-    orderBy: 'bai_hoc_id ASC, thu_tu ASC, id ASC',
+    orderBy: 'id DESC',
   },
   chu_de: {
     pk: 'id',
     cols: ['lop_id', 'so_chu_de', 'ten_chu_de', 'hinh_anh', 'thu_tu'],
-    orderBy: 'lop_id ASC, thu_tu ASC, id ASC',
+    orderBy: 'id DESC',
   },
   chu_luyen_viet: {
     pk: 'id',
     cols: ['bai_luyen_id', 'ma_key', 'nhan_hien_thi', 'duong_dan_video', 'thu_tu'],
-    orderBy: 'bai_luyen_id ASC, thu_tu ASC, id ASC',
+    orderBy: 'id DESC',
   },
   chuong_trinh: {
     pk: 'id_chuong_trinh',
     cols: ['ten_chuong_trinh', 'doi_tuong', 'lop', 'mo_ta', 'anh_bia', 'thu_tu', 'trang_thai'],
-    orderBy: 'thu_tu ASC, id_chuong_trinh ASC',
+    orderBy: 'id_chuong_trinh DESC',
   },
   doan_van: {
     pk: 'id',
     cols: ['bai_doc_id', 'so_doan', 'noi_dung', 'ghi_chu'],
-    orderBy: 'bai_doc_id ASC, so_doan ASC, id ASC',
+    orderBy: 'id DESC',
   },
   ket_qua_chinh_ta: {
     pk: 'id',
@@ -1696,17 +1847,17 @@ const SQL_TABLES_CONFIG = {
   ky_nang: {
     pk: 'id_ky_nang',
     cols: ['ma_ky_nang', 'ten_ky_nang', 'mo_ta', 'icon', 'lop', 'url_link'],
-    orderBy: 'id_ky_nang ASC',
+    orderBy: 'id_ky_nang DESC',
   },
   ky_nang_nn: {
     pk: 'id',
     cols: ['parent_id', 'ky_hieu', 'ma_ky_nang', 'ten_ky_nang_vn', 'ten_ky_nang_en', 'icon', 'thu_tu', 'trang_thai'],
-    orderBy: 'id ASC',
+    orderBy: 'id DESC',
   },
   lop_hoc: {
     pk: 'id',
     cols: ['ten_lop'],
-    orderBy: 'id ASC',
+    orderBy: 'id DESC',
   },
   mau_nhan_dien: {
     pk: 'id',
@@ -1734,12 +1885,12 @@ const SQL_TABLES_CONFIG = {
   phan_bai_nn: {
     pk: 'id',
     cols: ['bai_hoc_id', 'so_phan', 'ten_phan_vn', 'ten_phan_en', 'noi_dung'],
-    orderBy: 'bai_hoc_id ASC, so_phan ASC, id ASC',
+    orderBy: 'id DESC',
   },
   phan_hoc: {
     pk: 'id',
     cols: ['lop_id', 'so_phan', 'ten_phan', 'mo_ta'],
-    orderBy: 'lop_id ASC, so_phan ASC, id ASC',
+    orderBy: 'id DESC',
   },
   phien_dang_nhap: {
     pk: 'id',
@@ -1761,27 +1912,27 @@ const SQL_TABLES_CONFIG = {
   tu_kho: {
     pk: 'id',
     cols: ['bai_doc_id', 'tu', 'vung_mien_id', 'giai_thich', 'am_thanh', 'ma_key', 'thu_tu'],
-    orderBy: 'bai_doc_id ASC, thu_tu ASC, id ASC',
+    orderBy: 'id DESC',
   },
   tu_vung: {
     pk: 'id',
     cols: ['bai_hoc_id', 'tu_tv', 'vung_mien_id', 'loai_tu', 'nghia_en', 'am_thanh', 'hinh_anh', 'vi_du', 'thu_tu'],
-    orderBy: 'bai_hoc_id ASC, thu_tu ASC, id ASC',
+    orderBy: 'id DESC',
   },
   tu_vung_vung_mien: {
     pk: 'id',
     cols: ['danh_muc', 'tu_mien_bac', 'tu_mien_trung', 'tu_mien_nam', 'tu_dong_nghia_khac', 'ghi_chu_ngu_canh'],
-    orderBy: 'id ASC',
+    orderBy: 'id DESC',
   },
   tuan_hoc_lop1: {
-    pk: 'id',
-    cols: ['so_tuan', 'ten_tuan', 'hinh_anh', 'thu_tu'],
-    orderBy: 'thu_tu ASC, id ASC',
+    pk: 'so_tuan',
+    cols: ['id', 'ten_tuan', 'hinh_anh', 'thu_tu'],
+    orderBy: 'so_tuan DESC',
   },
   vai_tro: {
     pk: 'id',
     cols: ['ma', 'ten_vn', 'ten_en', 'icon'],
-    orderBy: 'id ASC',
+    orderBy: 'id DESC',
   },
   yeu_cau_ocr: {
     pk: 'id',
@@ -1792,6 +1943,10 @@ const SQL_TABLES_CONFIG = {
 };
 
 function sanitizeSqlValue(col, rawVal, cfg) {
+  // Mã hoá mật khẩu trước khi lưu
+  if (col === 'mat_khau' && cfg.pk === 'id_nguoi_dung') {
+    return hashPassword(rawVal);
+  }
   const isJsonCol = (cfg.json || []).includes(col);
   const isNotNullJson = (cfg.notNullJson || []).includes(col);
 
@@ -1964,6 +2119,10 @@ app.put('/api/sql/:table/:id', (req, res) => {
 
   cfg.cols.forEach((col) => {
     if (Object.prototype.hasOwnProperty.call(req.body, col)) {
+      // Để trống mật khẩu khi sửa = giữ nguyên mật khẩu cũ
+      if (col === 'mat_khau' && cfg.pk === 'id_nguoi_dung' && (req.body[col] === '' || req.body[col] === null)) {
+        return;
+      }
       const isAutoTs = (cfg.autoTs || []).includes(col);
       if (isAutoTs && (req.body[col] === '' || req.body[col] === null)) {
         return;

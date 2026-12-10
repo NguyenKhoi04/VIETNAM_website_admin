@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import PaginationBar, { sortDescByKey } from './PaginationBar'
 
 interface Column<T> {
   key: keyof T
@@ -20,40 +21,15 @@ export default function DataTable<T extends object>({
   icon,
   columns,
   data,
-  pageSize = 6,
+  pageSize = 5,
   rowKey = 'id' as keyof T,
 }: DataTableProps<T>) {
   const [page, setPage] = useState(1)
-  const totalPages = Math.ceil(data.length / pageSize)
-  const start = (page - 1) * pageSize
-  const pageData = data.slice(start, start + pageSize)
-
-  const renderPageButtons = () => {
-    const pages: React.ReactNode[] = []
-    const maxVisible = 5
-
-    let startPage = Math.max(1, page - Math.floor(maxVisible / 2))
-    const endPage = Math.min(totalPages, startPage + maxVisible - 1)
-
-    if (endPage - startPage + 1 < maxVisible) {
-      startPage = Math.max(1, endPage - maxVisible + 1)
-    }
-
-    for (let i = startPage; i <= endPage; i++) {
-      pages.push(
-        <button
-          key={i}
-          id={`page-btn-${i}`}
-          className={`page-btn ${page === i ? 'active' : ''}`}
-          onClick={() => setPage(i)}
-        >
-          {i}
-        </button>
-      )
-    }
-
-    return pages
-  }
+  const sortedData = useMemo(() => sortDescByKey(data, rowKey), [data, rowKey])
+  const totalPages = Math.max(1, Math.ceil(sortedData.length / pageSize))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const start = (safePage - 1) * pageSize
+  const pageData = sortedData.slice(start, start + pageSize)
 
   return (
     <div className="table-container">
@@ -176,32 +152,13 @@ export default function DataTable<T extends object>({
         </table>
       </div>
 
-      {totalPages > 1 && (
-        <div className="pagination">
-          <div className="pagination-info">
-            Hiển thị {start + 1}–{Math.min(start + pageSize, data.length)} / {data.length} bản ghi
-          </div>
-          <div className="pagination-controls">
-            <button
-              id="prev-page-btn"
-              className="page-btn"
-              onClick={() => setPage(p => Math.max(1, p - 1))}
-              disabled={page === 1}
-            >
-              ‹
-            </button>
-            {renderPageButtons()}
-            <button
-              id="next-page-btn"
-              className="page-btn"
-              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-              disabled={page === totalPages}
-            >
-              ›
-            </button>
-          </div>
-        </div>
-      )}
+      <PaginationBar
+        page={safePage}
+        totalItems={sortedData.length}
+        pageSize={pageSize}
+        unitLabel="bản ghi"
+        onPageChange={setPage}
+      />
     </div>
   )
 }

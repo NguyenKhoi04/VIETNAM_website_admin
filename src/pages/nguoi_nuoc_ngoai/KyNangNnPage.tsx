@@ -12,7 +12,7 @@ export default function KyNangNnPage() {
       tableName="ky_nang_nn"
       title="Danh mục 6 Kỹ năng & Tiểu mục (Người nước ngoài)"
       icon="🎯"
-      description="Quản lý cây danh mục 6 kỹ năng chính (1..6) và các tiểu mục con (1.1, 1.2, 1.3, 3.1, 3.2) dành cho người nước ngoài (Bảng ky_nang_nn)"
+      description="Quản lý cây danh mục 6 kỹ năng chính (1..6) và các tiểu mục con (1.1, 1.2, 1.3, 3.1, 3.2) dành cho người nước ngoài"
       primaryKey="id"
       filters={[
         {
@@ -25,7 +25,7 @@ export default function KyNangNnPage() {
         },
       ]}
       columns={[
-        { key: 'parent_id', label: 'Kỹ năng cha (NULL = Kỹ năng chính)', sqlType: 'int', type: 'fk', fk: PARENT_SKILL_FK },
+        { key: 'parent_id', label: 'Kỹ năng chính', sqlType: 'int', type: 'fk', fk: PARENT_SKILL_FK },
         { key: 'ky_hieu', label: 'Ký hiệu mục', sqlType: 'varchar(10)', type: 'text', required: true, placeholder: '1, 1.1, 2, 3.1...' },
         { key: 'ma_ky_nang', label: 'Mã kỹ năng', sqlType: 'varchar(50)', type: 'text', required: true, placeholder: 'phat_am, tap_doc...' },
         { key: 'ten_ky_nang_vn', label: 'Tên kỹ năng Tiếng Việt', sqlType: 'varchar(200)', type: 'textarea', longText: true, rows: 10, minWidth: 300, required: true },

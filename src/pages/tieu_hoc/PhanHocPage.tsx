@@ -12,7 +12,7 @@ export default function PhanHocPage() {
       tableName="phan_hoc"
       title="Quản lý Phần học theo Lớp"
       icon="📂"
-      description="Cấu trúc Phần 1 (Đọc âm, từ, câu) và Phần 2 (Đoạn văn) của từng khối lớp tiểu học (Bảng phan_hoc)"
+      description="Cấu trúc Phần 1 (Đọc âm, từ, câu) và Phần 2 (Đoạn văn) của từng khối lớp tiểu học"
       primaryKey="id"
       filters={[
         { key: 'lop_id', label: 'Khối lớp', fk: LOP_FK },

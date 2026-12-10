@@ -18,7 +18,7 @@ export default function TuVungSqlPage() {
       tableName="tu_vung"
       title="Bảng Từ vựng SQL (tu_vung)"
       icon="📖"
-      description="Quản lý trực tiếp đầy đủ các trường SQL của bảng tu_vung (liên kết bài học, từ loại, nghĩa tiếng Anh, câu ví dụ, vùng miền)"
+      description="Quản lý từ vựng (liên kết bài học, từ loại, nghĩa tiếng Anh, câu ví dụ, vùng miền)"
       primaryKey="id"
       filters={[
         { key: 'bai_hoc_id', label: 'Bài học / Chủ đề', fk: BAI_HOC_NN_FK },

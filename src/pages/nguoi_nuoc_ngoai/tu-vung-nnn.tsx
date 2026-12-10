@@ -4,6 +4,7 @@
 // ============================================================================
 import React, { useState, useEffect } from 'react'
 import { API_ENDPOINTS } from '../../config/apiConfig'
+import PaginationBar, { sortDescByKey } from '../../components/PaginationBar'
 
 export interface TuVungNNN {
   id: number
@@ -93,7 +94,7 @@ export default function TuVungNNN() {
     setDbSyncStatus('syncing')
     try {
       const res = await fetch(API_ENDPOINTS.TU_VUNG_NN)
-      if (!res.ok) throw new Error('Không thể tải từ máy chủ MySQL')
+      if (!res.ok) throw new Error('Không thể tải dữ liệu từ máy chủ')
       const data = await res.json()
       if (Array.isArray(data) && data.length > 0) {
         setList(data.map(mapRowToTuVung))
@@ -131,20 +132,34 @@ export default function TuVungNNN() {
         })
       }
       await fetchVocabFromDB()
-      alert('Đồng bộ danh sách từ vựng lên MySQL thành công!')
+      alert('Đồng bộ danh sách từ vựng thành công!')
     } catch {
-      alert('Lỗi đồng bộ dữ liệu lên MySQL. Vui lòng kiểm tra backend server!')
+      alert('Lỗi đồng bộ dữ liệu. Vui lòng thử lại sau!')
     }
   }
 
-  const filtered = list.filter(t => {
-    const matchSearch =
-      t.tu.toLowerCase().includes(search.toLowerCase()) ||
-      t.nghia.toLowerCase().includes(search.toLowerCase()) ||
-      t.chu_de.toLowerCase().includes(search.toLowerCase())
-    const matchCap = filter === 'all' || t.cap_do === filter
-    return matchSearch && matchCap
-  })
+  const [page, setPage] = useState(1)
+  const pageSize = 5
+
+  useEffect(() => {
+    setPage(1)
+  }, [search, filter])
+
+  const filtered = sortDescByKey(
+    list.filter(t => {
+      const matchSearch =
+        t.tu.toLowerCase().includes(search.toLowerCase()) ||
+        t.nghia.toLowerCase().includes(search.toLowerCase()) ||
+        t.chu_de.toLowerCase().includes(search.toLowerCase())
+      const matchCap = filter === 'all' || t.cap_do === filter
+      return matchSearch && matchCap
+    }),
+    'id'
+  )
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  const pageData = filtered.slice((safePage - 1) * pageSize, safePage * pageSize)
 
   // Thêm mới
   const handleOpenAdd = () => {
@@ -272,7 +287,7 @@ export default function TuVungNNN() {
             <h2 className="nnn-admin-title">🔤 Quản lý Từ vựng – Người nước ngoài</h2>
             {dbSyncStatus === 'connected' ? (
               <span className="nnn-badge-sync" style={{ background: 'rgba(16,185,129,0.15)', color: '#059669', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
-                🟢 MySQL Đồng bộ
+                🟢 Đã kết nối
               </span>
             ) : dbSyncStatus === 'syncing' ? (
               <span className="nnn-badge-sync" style={{ background: 'rgba(59,130,246,0.15)', color: '#2563eb', padding: '4px 8px', borderRadius: 6, fontSize: 11, fontWeight: 700 }}>
@@ -284,14 +299,14 @@ export default function TuVungNNN() {
               </span>
             )}
           </div>
-          <p className="nnn-admin-desc">Quản lý kho từ vựng học tiếng Việt dành cho người nước ngoài (Đồng bộ trực tiếp bảng <code>tu_vung</code> MySQL)</p>
+          <p className="nnn-admin-desc">Quản lý kho từ vựng học tiếng Việt dành cho người nước ngoài</p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="nnn-btn" onClick={fetchVocabFromDB} title="Tải lại từ MySQL" disabled={loading}>
+          <button className="nnn-btn" onClick={fetchVocabFromDB} title="Tải lại" disabled={loading}>
             🔄 Làm mới
           </button>
-          <button className="nnn-btn" onClick={handleSyncSeedToDB} title="Khởi tạo hoặc đồng bộ từ vựng lên MySQL">
-            ☁️ Đồng bộ MySQL
+          <button className="nnn-btn" onClick={handleSyncSeedToDB} title="Khởi tạo hoặc đồng bộ từ vựng">
+            ☁️ Đồng bộ
           </button>
           <button className="nnn-btn nnn-btn-primary" onClick={handleOpenAdd}>
             ＋ Thêm từ vựng mới
@@ -364,7 +379,7 @@ export default function TuVungNNN() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map(t => (
+              {pageData.map(t => (
                 <tr key={t.id} style={{ opacity: t.trang_thai === 'inactive' ? 0.6 : 1 }}>
                   <td style={{ color: 'var(--text-muted)', fontSize: '12px' }}>#{t.id}</td>
                   <td style={{ fontWeight: 700, color: 'var(--primary)' }}>{t.tu}</td>
@@ -426,6 +441,13 @@ export default function TuVungNNN() {
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={safePage}
+          totalItems={filtered.length}
+          pageSize={pageSize}
+          unitLabel="từ vựng"
+          onPageChange={setPage}
+        />
       </div>
 
       {/* ── Modal Thêm từ vựng ── */}
