@@ -669,7 +669,7 @@ function Dashboard() {
   return (
     <div>
       <div className="welcome-section">
-        <h1 className="welcome-title">🇻🇳 Tổng quan hệ thống</h1>
+        <h1 className="welcome-title"> <img src={"backend/uploads/co_vn2.jpg"} alt="Cờ Việt Nam" width="30" /> Tổng quan hệ thống </h1>
         <p className="welcome-sub">
           Chào mừng đến với Vietnam Language Learning Admin{" "}
           {liveCounts && (

@@ -374,7 +374,7 @@ export const sidebarZones: SidebarZone[] = [
       { id: 'dashboard', label: 'Tổng quan', icon: '📊' },
       { id: 'nguoi_dung', label: 'Người dùng ', icon: '👥' },
       { id: 'vaitro', label: 'Vai trò ', icon: '🛡️' },
-      { id: 'nguoi-dung-vai-tro', label: 'Phân quyền người dùng', icon: '🔐' },
+      // { id: 'nguoi-dung-vai-tro', label: 'Phân quyền người dùng', icon: '🔐' },
       {
         id: 'danh-muc-goc',
         label: 'Danh mục gốc & Vùng miền',

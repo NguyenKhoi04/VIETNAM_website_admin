@@ -156,7 +156,7 @@ export default function DangNhap({ onLogin }: DangNhapProps) {
             {loading ? (
               <span className="animate-pulse">Đang xác thực...</span>
             ) : (
-              "🔐 Đăng nhập"
+              "ĐĂNG NHẬP"
             )}
           </button>
         </form>

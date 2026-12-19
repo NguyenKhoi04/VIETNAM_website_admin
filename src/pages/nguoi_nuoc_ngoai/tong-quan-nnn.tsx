@@ -25,7 +25,7 @@ export default function TongQuanNNN() {
       {/* ── Tiêu đề trang ── */}
       <div className="nnn-admin-header">
         <div>
-          <h2 className="nnn-admin-title">🌏 Bảng điều khiển – Người nước ngoài (Admin)</h2>
+          <h2 className="nnn-admin-title">🌏 Bảng điều khiển – Người nước ngoài</h2>
           <p className="nnn-admin-desc">
             Quản trị toàn diện ngân hàng câu hỏi, bài tập, từ vựng và ngữ pháp tiếng Việt dành cho người nước ngoài
           </p>
